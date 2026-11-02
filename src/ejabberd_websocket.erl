@@ -136,7 +136,7 @@ socket_handoff(_, _, _, _, _) ->
     {400, ?HEADER, #xmlel{name = <<"h1">>,
                           children = [{xmlcdata, <<"400 Bad Request">>}]}}.
 
-connect(#ws{socket = Socket, sockmod = SockMod} = Ws, WsLoop) ->
+connect(#ws{socket = Socket, sockmod = SockMod, http_opts = HOpts} = Ws, WsLoop) ->
     {NewWs, HandshakeResponse} = handshake(Ws),
     SockMod:send(Socket, HandshakeResponse),
 
@@ -160,7 +160,12 @@ connect(#ws{socket = Socket, sockmod = SockMod} = Ws, WsLoop) ->
       _ ->
 	  SockMod:setopts(Socket, [{packet, 0}, {active, true}])
     end,
-    ws_loop(ejabberd_websocket_codec:new_server(), Socket, WsHandleLoopPid, SockMod, none).
+    MaxSize = case proplists:get_value(pre_auth_max_stanza_size, HOpts) of
+        undefined ->
+            proplists:get_value(pre_auth_max_stanza_size, ejabberd_c2s_config:get_c2s_limits());
+        Val -> Val
+    end,
+    ws_loop(ejabberd_websocket_codec:new_server(MaxSize), Socket, WsHandleLoopPid, SockMod, none).
 
 handshake(#ws{headers = Headers} = State) ->
     {_, Key} = lists:keyfind(<<"Sec-Websocket-Key">>, 1,
@@ -209,13 +214,16 @@ ws_loop(Codec, Socket, WsHandleLoopPid, SockMod, Shaper) ->
                     ws_loop(NewCodec, Socket, WsHandleLoopPid, SockMod, NewShaper)
             end;
         {new_shaper, NewShaper} ->
-            NewShaper = case NewShaper of
+            NewShaper2 = case NewShaper of
                 none when Shaper /= none ->
                     activate(Socket, SockMod, true), none;
                 _ ->
                     NewShaper
             end,
-            ws_loop(Codec, Socket, WsHandleLoopPid, SockMod, NewShaper);
+            ws_loop(Codec, Socket, WsHandleLoopPid, SockMod, NewShaper2);
+        {change_limits, NewMaxSize, _NewMaxElements} ->
+            Codec2 = ejabberd_websocket_codec:update_max_size(Codec, NewMaxSize),
+            ws_loop(Codec2, Socket, WsHandleLoopPid, SockMod, Shaper);
         {tcp_closed, _Socket} ->
             ?DEBUG("TCP connection was closed, exit", []),
             websocket_close(Codec, Socket, WsHandleLoopPid, SockMod, 0);

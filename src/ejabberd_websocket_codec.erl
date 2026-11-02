@@ -26,7 +26,9 @@
 -author("pawel@process-one.net").
 
 %% API
--export([new_server/0, new_client/0, decode/2, encode/3]).
+-export([new_server/1, new_client/1, update_max_size/2, decode/2, encode/3]).
+
+-type max_size() :: non_neg_integer() | infinity.
 
 -record(codec_state, {
     our_mask = none :: none | binary(),
@@ -36,35 +38,58 @@
     mask = none :: none | binary(),
     mask_offset = 0 :: non_neg_integer(),
     required = -1 :: integer(),
-    data = <<>> :: binary()
+    data = <<>> :: binary(),
+    max_size = infinity :: max_size()
 }).
 
 -opaque codec_state() :: #codec_state{}.
 -export_type([codec_state/0]).
 
--spec new_server() -> codec_state().
-new_server() ->
-    #codec_state{}.
+-type error_code() :: unknown_opcode | partial_control_frame | partial_frame_non_finished | frame_too_big.
 
-new_client() ->
-    #codec_state{our_mask = p1_rand:bytes(4)}.
+-spec new_server(max_size()) -> codec_state().
+new_server(MaxSize) ->
+    #codec_state{max_size = MaxSize}.
 
--spec decode(codec_state(), binary()) -> {ok, codec_state(), [binary()]} | {error, atom(), [binary()]}.
-decode(#codec_state{required = -1, data = PrevData, partial = Partial} = S, Data) ->
-    Data2 = <<PrevData/binary, Data/binary>>,
-    case parse_header(Data2) of
-	none ->
-	    {ok, S#codec_state{data = Data2}, []};
-	{_, _, Opcode, _, _} when (Opcode > 2 andalso Opcode < 8) orelse (Opcode > 10) ->
-	    {error, unknown_opcode, []};
-	{_, 0, Opcode, _, _} when Opcode > 7 ->
-	    {error, partial_control_frame, []};
-	{_, _, Opcode, _, _} when Opcode > 0 andalso Opcode < 8 andalso Partial /= none ->
-	    {error, partial_frame_non_finished, []};
-	{Len, Final, Opcode, Mask, Payload} ->
-	    decode(S#codec_state{opcode = Opcode, is_fin = Final == 1,
-				 mask = Mask, mask_offset = 0,
-				 required = Len, data = <<>>}, Payload)
+-spec new_client(max_size()) -> codec_state().
+new_client(MaxSize) ->
+    #codec_state{our_mask = p1_rand:bytes(4), max_size = MaxSize}.
+
+-spec update_max_size(codec_state(), max_size()) -> codec_state().
+update_max_size(State, MaxSize) ->
+	State#codec_state{max_size = MaxSize}.
+
+-spec decode(codec_state(), binary()) ->
+	{ok, codec_state(), [{integer(), binary()}]} |
+	{error, error_code(), [{integer(), binary()}]}.
+decode(#codec_state{required = -1, data = PrevData, partial = Partial, max_size = MaxSize} = S, Data) ->
+	if
+		byte_size(Data) + byte_size(PrevData) > MaxSize + 1024 ->
+			% Extra 1024 is to allow for some leeway in case we receive two subsequent packets in one tcp send
+			{error, frame_too_big, []};
+		true ->
+		    Data2 = <<PrevData/binary, Data/binary>>,
+		    case parse_header(Data2) of
+			none ->
+			    {ok, S#codec_state{data = Data2}, []};
+			{_, _, Opcode, _, _} when (Opcode > 2 andalso Opcode < 8) orelse (Opcode > 10) ->
+			    {error, unknown_opcode, []};
+			{_, 0, Opcode, _, _} when Opcode > 7 ->
+			    {error, partial_control_frame, []};
+			{_, _, Opcode, _, _} when Opcode > 0 andalso Opcode < 8 andalso Partial /= none ->
+			    {error, partial_frame_non_finished, []};
+			{Len, Final, Opcode, Mask, Payload} ->
+				case Partial of
+					{_, PartData} when byte_size(PartData) + Len > MaxSize ->
+						{error, frame_too_big, []};
+					_ when Len > MaxSize ->
+						{error, frame_too_big, []};
+					_ ->
+					    decode(S#codec_state{opcode = Opcode, is_fin = Final == 1,
+								 mask = Mask, mask_offset = 0,
+								 required = Len, data = <<>>}, Payload)
+				end
+		end
     end;
 decode(#codec_state{required = Req, data = PrevData,
 		    mask = Mask, mask_offset = Offset} = S, Data)
@@ -97,8 +122,10 @@ decode(#codec_state{required = Req, data = PrevData,
 	    {ok, NS, Packets};
 	_ ->
 	    case decode(NS, NextPacketData) of
-		{T1, T2, Packets2} ->
-		    {T1, T2, Packets ++ Packets2}
+	    	{error, Code, Packets2} ->
+	    		{error, Code, Packets ++ Packets2};
+	    	{ok, NS2, Packets2} ->
+	    		{ok, NS2, Packets ++ Packets2}
 	    end
     end.
 

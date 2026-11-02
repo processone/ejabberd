@@ -32,7 +32,7 @@
 	 terminate/3, send_xml/2, setopts/2, sockname/1,
 	 peername/1, controlling_process/2, get_owner/1,
 	 reset_stream/1, close/1, change_shaper/2,
-	 socket_handoff/3, get_transport/1]).
+	 socket_handoff/3, get_transport/1, change_limits/3]).
 
 -include("logger.hrl").
 
@@ -48,8 +48,9 @@
          timeout                      :: non_neg_integer(),
          timer = make_ref()           :: reference(),
          input = []                   :: list(),
-	 active = false               :: boolean(),
-	 c2s_pid                      :: pid(),
+         active = false               :: boolean(),
+         c2s_pid                      :: pid(),
+         limits                       :: {non_neg_integer() | infinity, non_neg_integer() | infinity},
          ws                           :: {#ws{}, pid()}}).
 
 %-define(DBGFSM, true).
@@ -97,6 +98,12 @@ peername({http_ws, _FsmRef, IP}) -> {ok, IP}.
 
 controlling_process(_Socket, _Pid) -> ok.
 
+change_limits({http_ws, FsmRef, _IP}, NewMaxSize, NewMaxStanzaElements) ->
+    try p1_fsm:send_all_state_event(FsmRef, {change_limits, NewMaxSize, NewMaxStanzaElements})
+    catch _:_ -> ok
+    end,
+    ok.
+
 close({http_ws, FsmRef, _IP}) ->
     catch p1_fsm:sync_send_all_state_event(FsmRef, close).
 
@@ -126,9 +133,13 @@ init([{#ws{ip = IP, http_opts = HOpts, headers = Headers}, _} = WS]) ->
                                ({max_resume_timeout, _}) -> true;
                                ({resend_on_timeout, _}) -> true;
                                ({access, _}) -> true;
+                               ({pre_auth_max_stanza_size, _}) -> true;
+                               ({pre_auth_max_stanza_elements, _}) -> true;
+                               ({max_stanza_size, _}) -> true;
+                               ({max_stanza_elements, _}) -> true;
                                (_) -> false
                             end, HOpts),
-    Opts = ejabberd_c2s_config:get_c2s_limits() ++ [{http, [{headers, Headers}]}] ++ SOpts,
+    Opts = SOpts ++ ejabberd_c2s_config:get_c2s_limits() ++ [{http, [{headers, Headers}]}],
     PingInterval = ejabberd_option:websocket_ping_interval(),
     WSTimeout = ejabberd_option:websocket_timeout(),
     Socket = {http_ws, self(), IP},
@@ -138,10 +149,12 @@ init([{#ws{ip = IP, http_opts = HOpts, headers = Headers}, _} = WS]) ->
 	{ok, C2SPid} ->
 	    ejabberd_c2s:accept(C2SPid),
 	    Timer = erlang:start_timer(WSTimeout, self(), []),
+	    MaxStanzaSize = proplists:get_value(pre_auth_max_stanza_size, Opts),
+	    MaxStanzaElements = proplists:get_value(pre_auth_max_stanza_elements, Opts),
 	    {ok, loop,
 	     #state{socket = Socket, timeout = WSTimeout,
 		    timer = Timer, ws = WS, c2s_pid = C2SPid,
-		    ping_interval = PingInterval}};
+		    ping_interval = PingInterval, limits = {MaxStanzaSize, MaxStanzaElements}}};
 	{error, Reason} ->
 	    {stop, Reason};
 	ignore ->
@@ -163,7 +176,10 @@ handle_event({activate, From}, StateName, State) ->
     {next_state, StateName, State1#state{c2s_pid = From}};
 handle_event({new_shaper, Shaper}, StateName, #state{ws = {_, WsPid}} = StateData) ->
     WsPid ! {new_shaper, Shaper},
-    {next_state, StateName, StateData}.
+    {next_state, StateName, StateData};
+handle_event({change_limits, NewMaxSize, NewMaxElements}, StateName, #state{ws = {_, WsPid}} = StateData) ->
+    WsPid ! {change_limits, NewMaxSize, NewMaxElements},
+    {next_state, StateName, StateData#state{limits = {NewMaxSize, NewMaxElements}}}.
 
 handle_sync_event({send_xml, Packet}, _From, StateName,
                   #state{ws = {_, WsPid}} = StateData) ->
@@ -294,8 +310,8 @@ get_human_html_xmlel() ->
                                            "client that supports it.">>}]}]}]}.
 
 
-parse(State, Data) ->
-    El = fxml_stream:parse_element(Data),
+parse(#state{limits = Limits} = State, Data) ->
+    El = fxml_stream:parse_element(Data, [{limits, Limits}]),
     case El of
         #xmlel{name = <<"open">>, attrs = Attrs} ->
             Attrs2 = [{<<"xmlns:stream">>, ?NS_STREAM}, {<<"xmlns">>, <<"jabber:client">>} |

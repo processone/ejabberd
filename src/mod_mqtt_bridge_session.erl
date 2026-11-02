@@ -181,7 +181,7 @@ handle_info({Tag, TCPSock, TCPData},
 	    case {Hash, Upgrade} of
 		{ok, ok} ->
 		    {ok, State2} = connect({ok, TCPSock},
-					   State#state{ws_codec = ejabberd_websocket_codec:new_client()},
+					   State#state{ws_codec = ejabberd_websocket_codec:new_client(infinity)},
 					   Transport, Auth),
 		    handle_info({tcp, TCPSock, Rest}, State2);
 		_ ->
