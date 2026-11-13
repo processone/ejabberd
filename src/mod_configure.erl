@@ -811,6 +811,10 @@ adhoc_local_commands(Acc, From,
 	  ?COMMANDS_RESULT(global, From, To, Request, Lang);
       [<<"config">>, _] ->
 	  ?COMMANDS_RESULT(LServer, From, To, Request, Lang);
+      ?NS_ADMINL(<<"restart">>) ->
+	  ?COMMANDS_RESULT(global, From, To, Request, Lang);
+      ?NS_ADMINL(<<"shutdown">>) ->
+	  ?COMMANDS_RESULT(global, From, To, Request, Lang);
       ?NS_ADMINL(_) ->
 	  ?COMMANDS_RESULT(LServer, From, To, Request, Lang);
       _ -> Acc
