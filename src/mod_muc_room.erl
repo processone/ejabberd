@@ -6049,8 +6049,20 @@ handle_roommessage_from_nonparticipant(Packet, StateData, From) ->
 	    #message{from = From, type = Type, lang = Lang} = Packet,
 	    PacketClean = #message{from = From, type = Type, lang = Lang},
 	    NewPacket = xmpp:set_subtag(PacketClean, NewXUser),
-	    ejabberd_router:route(
-	      xmpp:set_from_to(NewPacket, StateData#state.jid, To)),
+	    IsMembersOnly = (StateData#state.config)#config.members_only,
+	    Aff = get_affiliation(From, StateData),
+	    case not IsMembersOnly or ((none /= Aff) and (outcast /= Aff)) of
+                true ->
+                    ejabberd_router:route(
+                      xmpp:set_from_to(NewPacket, StateData#state.jid, To));
+                false ->
+                    Str = fxml:element_to_binary(xmpp:encode(Packet, ?NS_CLIENT)),
+                    ?WARNING_MSG("Account ~ts sent a MUC room mediated invitation declination, "
+                                 "but apparently it was not invited in the first place. "
+                                 "The suspicious stanza is:~n  ~ts",
+                                 [jid:encode(From), Str]),
+                    ok
+	    end,
             StateData;
 	_ ->
             {StateData1, Res} =
