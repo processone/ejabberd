@@ -6046,7 +6046,9 @@ handle_roommessage_from_nonparticipant(Packet, StateData, From) ->
 	#muc_user{decline = #muc_decline{to = #jid{} = To} = Decline} = XUser ->
 	    NewDecline = Decline#muc_decline{to = undefined, from = From},
 	    NewXUser = XUser#muc_user{decline = NewDecline},
-	    NewPacket = xmpp:set_subtag(Packet, NewXUser),
+	    #message{from = From, type = Type, lang = Lang} = Packet,
+	    PacketClean = #message{from = From, type = Type, lang = Lang},
+	    NewPacket = xmpp:set_subtag(PacketClean, NewXUser),
 	    ejabberd_router:route(
 	      xmpp:set_from_to(NewPacket, StateData#state.jid, To)),
             StateData;
