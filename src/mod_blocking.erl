@@ -31,7 +31,8 @@
 -protocol({xep, 377, '0.4.1', '26.10', "complete", ""}).
 
 -export([start/2, stop/1, reload/3, process_iq/1, depends/2,
-	 disco_features/5, mod_opt_type/1, mod_options/1, mod_doc/0]).
+	 disco_features/5, mod_opt_type/1, mod_options/1, mod_doc/0,
+	 is_blocked/2]).
 
 -include_lib("xmpp/include/xmpp.hrl").
 -include("mod_privacy.hrl").
@@ -240,6 +241,25 @@ broadcast_event(#jid{luser = LUser, lserver = LServer} = From, Event) ->
 		       sub_els = [Event]},
 	      ejabberd_router:route(IQ)
       end, ejabberd_sm:get_user_resources(LUser, LServer)).
+
+%% Whether the user's blocklist (the blocking items of the default privacy
+%% list) holds an item matching JID, in the order of XEP-0191 section 6:
+%% the full JID, the bare JID, domain/resource, the domain. A list that
+%% cannot be read (a database error) blocks nothing here, so the stanza
+%% keeps the plain error.
+-spec is_blocked(jid(), jid()) -> boolean().
+is_blocked(#jid{luser = LUser, lserver = LServer}, JID) ->
+    case mod_privacy:get_user_list(LUser, LServer, default) of
+	{ok, {_, List}} ->
+	    Blocked = listitems_to_jids(List, []),
+	    {U, S, R} = jid:tolower(JID),
+	    lists:any(fun(LJID) -> lists:member(LJID, Blocked) end,
+		      [{U, S, R}, {U, S, <<"">>}, {<<"">>, S, R}, {<<"">>, S, <<"">>}]);
+	error ->
+	    false;
+	{error, _} ->
+	    false
+    end.
 
 -spec process_get(iq()) -> iq().
 process_get(#iq{from = #jid{luser = LUser, lserver = LServer}} = IQ) ->
