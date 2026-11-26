@@ -523,7 +523,8 @@ user_send_packet({#message{to = Peer} = Pkt, #{jid := JID} = C2SState}) ->
     LUser = JID#jid.luser,
     LServer = JID#jid.lserver,
     Pkt1 = init_stanza_id(Pkt, LServer),
-    Pkt2 = case should_archive(Pkt1, LServer) of
+    Pkt2 = case should_archive(Pkt1, LServer) andalso
+		is_privacy_allowed(C2SState, LServer, Pkt1) of
 	       true ->
 		   case store_msg(xmpp:set_from_to(Pkt1, JID, Peer),
 				  LUser, LServer, Peer, send) of
@@ -538,6 +539,18 @@ user_send_packet({#message{to = Peer} = Pkt, #{jid := JID} = C2SState}) ->
     {Pkt2, C2SState};
 user_send_packet(Acc) ->
     Acc.
+
+%% ejabberd_c2s bounces a message the user's privacy list or blocklist
+%% denies only after this hook: such a message is not archived. Only a c2s
+%% session's state is checked: mod_admin_extra and mod_privilege run this
+%% hook with a state of their own (#{jid => JID}) and route the message
+%% without a privacy check.
+-spec is_privacy_allowed(c2s_state(), binary(), message()) -> boolean().
+is_privacy_allowed(#{lserver := _} = C2SState, LServer, Pkt) ->
+    ejabberd_hooks:run_fold(privacy_check_packet, LServer, allow,
+			    [C2SState, Pkt, out]) == allow;
+is_privacy_allowed(_, _, _) ->
+    true.
 
 -spec user_send_packet_strip_tag({stanza(), c2s_state()})
       -> {stanza(), c2s_state()}.

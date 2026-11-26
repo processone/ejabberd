@@ -107,9 +107,24 @@ user_send_packet({#message{meta = #{carbon_copy := true}}, _C2SState} = Acc) ->
     %% message.
     {stop, Acc};
 user_send_packet({#message{from = From, to = To} = Msg, C2SState}) ->
-    {check_and_forward(From, To, Msg, sent), C2SState};
+    %% ejabberd_c2s bounces a message the user's privacy list or blocklist
+    %% denies only after this hook: the other resources get no copy of it.
+    case is_privacy_allowed(C2SState, From#jid.lserver, Msg) of
+	true -> {check_and_forward(From, To, Msg, sent), C2SState};
+	false -> {Msg, C2SState}
+    end;
 user_send_packet(Acc) ->
     Acc.
+
+%% Only a c2s session's state is checked: mod_admin_extra and mod_privilege
+%% run this hook with a state of their own (#{jid => JID}) and route the
+%% message without a privacy check.
+-spec is_privacy_allowed(ejabberd_c2s:state(), binary(), message()) -> boolean().
+is_privacy_allowed(#{lserver := _} = C2SState, LServer, Msg) ->
+    ejabberd_hooks:run_fold(privacy_check_packet, LServer, allow,
+			    [C2SState, Msg, out]) == allow;
+is_privacy_allowed(_, _, _) ->
+    true.
 
 -spec user_receive_packet({stanza(), ejabberd_c2s:state()})
       -> {stanza(), ejabberd_c2s:state()} | {stop, {stanza(), ejabberd_c2s:state()}}.

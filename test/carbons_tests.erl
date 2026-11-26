@@ -68,6 +68,11 @@ master_slave_cases() ->
      [master_slave_test(send_recv),
       master_slave_test(enable_disable)]}.
 
+%% Cases that need mod_privacy and mod_blocking (a host with a database)
+db_master_slave_cases() ->
+    {carbons_db_master_slave, [sequence],
+     [master_slave_test(blocked)]}.
+
 send_recv_master(Config) ->
     Peer = ?config(peer, Config),
     prepare_master(Config),
@@ -100,6 +105,52 @@ enable_disable_slave(Config) ->
     put_event(Config, ready),
     ct:comment("Waiting for the peer to disconnect"),
     #presence{from = Peer, type = unavailable} = recv_presence(Config),
+    disconnect(Config).
+
+%% A message to a blocked JID is bounced, and the other resources get no
+%% carbon of it
+blocked_master(Config) ->
+    Peer = ?config(peer, Config),
+    Server = ?config(server, Config),
+    Blocked = jid:make(<<"blocked">>, Server),
+    Other = jid:make(p1_rand:get_string(), Server),
+    prepare_master(Config),
+    ct:comment("Waiting for the peer to be ready"),
+    ready = get_event(Config),
+    #iq{type = result} =
+	send_recv(Config, #iq{type = set,
+			      sub_els = [#block{items = [#block_item{jid = Blocked}]}]}),
+    _ = ?recv2(#iq{type = set, sub_els = [#block{}]},
+	       #iq{type = set, sub_els = [#privacy_query{}]}),
+    put_event(Config, blocked),
+    ct:comment("Sending a message to the blocked JID"),
+    #message{type = error} = Err =
+	send_recv(Config, #message{type = chat, to = Blocked,
+				   body = xmpp:mk_text(<<"blocked">>)}),
+    #stanza_error{reason = 'not-acceptable'} = xmpp:get_error(Err),
+    ct:comment("Sending a message to another JID"),
+    #message{type = error} =
+	send_recv(Config, #message{type = chat, to = Other,
+				   body = xmpp:mk_text(<<"other">>)}),
+    done = get_event(Config),
+    {U, S, _} = jid:tolower(my_jid(Config)),
+    mod_privacy:remove_user(U, S),
+    ct:comment("Waiting for the peer to disconnect"),
+    #presence{from = Peer, type = unavailable} = recv_presence(Config),
+    disconnect(Config).
+
+blocked_slave(Config) ->
+    prepare_slave(Config),
+    put_event(Config, ready),
+    _ = ?recv2(#iq{type = set, sub_els = [#block{}]},
+	       #iq{type = set, sub_els = [#privacy_query{}]}),
+    blocked = get_event(Config),
+    ct:comment("Receiving the carbon of the second message only"),
+    CarbonMsg = recv_message(Config),
+    #carbons_sent{forwarded = #forwarded{sub_els = [El]}} =
+	xmpp:get_subtag(CarbonMsg, #carbons_sent{}),
+    #message{body = [#text{data = <<"other">>}]} = xmpp:decode(El),
+    put_event(Config, done),
     disconnect(Config).
 
 %%%===================================================================
