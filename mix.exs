@@ -6,7 +6,7 @@ defmodule Ejabberd.MixProject do
      source_url: "https://github.com/processone/ejabberd",
      version: version(),
      description: description(),
-     elixir: "~> 1.14",
+     elixir: "~> 1.15",
      elixirc_paths: ["lib"],
      compile_path: ".",
      compilers: [:asn1, :yecc] ++ Mix.compilers(),

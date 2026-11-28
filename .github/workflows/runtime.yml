@@ -116,7 +116,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     strategy:
       matrix:
-        elixir: ['1.14', '1.19', '1.20']
+        elixir: ['1.15', '1.19', '1.20']
     container: elixir:${{ matrix.elixir }}
 
     steps:
@@ -143,12 +143,6 @@ jobs:
         path: |
           ~/.cache/rebar3/
         key: runtime-${{matrix.elixir}}-${{hashFiles('rebar.*')}}
-
-    - name: Install Hex and Rebar3 manually on older Elixir
-      if: matrix.elixir < '1.15'
-      run: |
-        mix local.hex --force
-        mix local.rebar --force
 
     - name: Compile
       uses: ./.github/actions/manage-ejabberd
@@ -196,7 +190,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     strategy:
       matrix:
-        elixir: ['1.14', '1.19', '1.20']
+        elixir: ['1.15', '1.19', '1.20']
     container: elixir:${{ matrix.elixir }}
 
     steps:
@@ -231,12 +225,6 @@ jobs:
         path: |
           ~/.hex/
         key: runtime-${{matrix.elixir}}-${{hashFiles('mix.*')}}
-
-    - name: Install Hex and Rebar3 manually on older Elixir
-      if: matrix.elixir < '1.15'
-      run: |
-        mix local.hex --force
-        mix local.rebar --force
 
     - name: Compile
       uses: ./.github/actions/manage-ejabberd
