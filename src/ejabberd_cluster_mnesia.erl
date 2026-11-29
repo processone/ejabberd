@@ -55,6 +55,7 @@ join(Node) ->
         {Node, _} ->
             {error, {not_master, Node}};
         {_, pong} ->
+            ejabberd_config:update_shared_key(Node),
             application:stop(ejabberd),
             application:stop(mnesia),
             mnesia:delete_schema([node()]),

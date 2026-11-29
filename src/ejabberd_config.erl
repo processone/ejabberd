@@ -40,6 +40,7 @@
 -export([set_option/2]).
 -export([get_defined_keywords/1, get_predefined_keywords/1, replace_keywords/2, replace_keywords/3]).
 -export([resolve_host_alias/1]).
+-export([update_shared_key/0, update_shared_key/1]).
 
 %% Deprecated functions
 -export([get_option/2]).
@@ -90,7 +91,7 @@ load(Path) ->
 		[named_table, public, {read_concurrency, true}]),
     case load_file(ConfigFile) of
 	ok ->
-	    set_shared_key(),
+            update_shared_key(),
 	    set_node_start(UnixTime),
 	    ?INFO_MSG("Configuration loaded successfully", []);
 	Err ->
@@ -999,15 +1000,47 @@ set_fqdn() ->
     FQDNs = get_option(fqdn),
     xmpp:set_config([{fqdn, FQDNs}]).
 
--spec set_shared_key() -> ok.
-set_shared_key() ->
-    Key = case erlang:get_cookie() of
-	      nocookie ->
-		  str:sha(p1_rand:get_string());
-	      Cookie ->
-		  str:sha(erlang:atom_to_binary(Cookie, latin1))
-	  end,
+%% @format-begin
+
+%% Called when loading configuration
+update_shared_key() ->
+    Key = case read_shared_key() of
+              StoredKey when is_binary(StoredKey) ->
+                  StoredKey;
+              not_found ->
+                  str:sha(
+                      p1_rand:get_string())
+          end,
+    write_shared_key(Key).
+
+%% Called when joining another node
+update_shared_key(Node) ->
+    Key = rpc:call(Node, ?MODULE, get_shared_key, [], ejabberd_option:rpc_timeout()),
+    write_shared_key(Key).
+
+read_shared_key() ->
+    case file:read_file(shared_key_path()) of
+        {ok, StoredKey} ->
+            StoredKey;
+        _ ->
+            not_found
+    end.
+
+write_shared_key(Key) ->
+    ok = file:write_file(shared_key_path(), Key),
     set_option(shared_key, Key).
+
+%% Function copied from ejabberd_mnesia.erl
+shared_key_path() ->
+    Dir = case os:getenv("EJABBERD_MNESIA_SCHEMA") of
+              false ->
+                  mnesia:system_info(directory);
+              Path ->
+                  Path
+          end,
+    file:make_dir(Dir),
+    filename:join(Dir, "ejabberd.shared_key.txt").
+%% @format-end
 
 -spec set_node_start(integer()) -> ok.
 set_node_start(UnixTime) ->
