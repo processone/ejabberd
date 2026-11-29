@@ -30,9 +30,9 @@
 # This communication is used by ejabberdctl command line tool,
 # and in a cluster of several ejabberd nodes.
 #
-# Default: 0.0.0.0
+# Default: 127.0.0.1
 #
-#INET_DIST_INTERFACE=127.0.0.1
+#INET_DIST_INTERFACE=0.0.0.0
 
 #.
 #' ERL_DIST_PORT: Port number for Erlang distribution
@@ -74,9 +74,9 @@
 # has not been specified). The default behaviour is to listen on
 # all available IP addresses.
 #
-# Default: 0.0.0.0
+# Default: 127.0.0.1
 #
-#ERL_EPMD_ADDRESS=127.0.0.1
+#ERL_EPMD_ADDRESS=0.0.0.0
 
 #.
 #' ERL_PROCESSES: Maximum number of Erlang processes
