@@ -269,6 +269,8 @@ mod_doc() ->
               desc =>
                   ?T("If not 'none' blocked items that have been added manually either by file or command will be exported to a a pubsub host at the given nodes. If set to 'auto' both, domains and MUC bans, will be exported to the default pubsub services at this server's hosts at the default node names 'spam_source_domains' and 'muc_bans' respectively. If no nodes are given, again the defaults are being used. The default value for this whole functionality is 'none', which disables it."
                      ""
+                     "Unless you're exporting to remote nodes you also have to enable 'mod_pubsub' and its 'flat' plugin."
+                     ""
                      "Note that it's perfectly fine to subscribe to your own nodes, i.e. configure your own service and nodes at 'rtbl_services'. This way entries added manually will be persisted and don't get lost between server restarts ('rtbl_multi_host_policiy' needs to be set to 'one')."
                      ""
                      "Note that when using custom node names and you want to use keyword expansion for your pubsub hostnames, like in the example given, they have to be put in parenthesis (i.e. be a yaml string).")}},
