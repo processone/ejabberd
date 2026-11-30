@@ -46,6 +46,7 @@ single_cases() ->
       single_test(get_set_prefs),
       single_test(get_form),
       single_test(fake_by),
+      single_test(blocked_not_archived),
       single_test(remove_room)]}.
 
 feature_enabled(Config) ->
@@ -88,6 +89,42 @@ fake_by(Config) ->
 				    (#stanza_id{by = By}) -> [By];
 				    (_) -> []
 				 end, SubEls),
+    clean(disconnect(Config)).
+
+blocked_not_archived(Config) ->
+    ok = set_default(Config, always),
+    Blocked = jid:make(<<"blocked">>, ?config(server, Config)),
+    ct:comment("Blocking ~s", [jid:encode(Blocked)]),
+    #iq{type = result} =
+	send_recv(Config, #iq{type = set,
+			      sub_els = [#block{items = [#block_item{jid = Blocked}]}]}),
+    _ = ?recv2(#iq{type = set, sub_els = [#block{}]},
+	       #iq{type = set, sub_els = [#privacy_query{}]}),
+    ct:comment("Sending a message to the blocked JID"),
+    #message{type = error} = Err =
+	send_recv(Config, #message{to = Blocked, type = chat,
+				   body = xmpp:mk_text(<<"blocked">>)}),
+    #stanza_error{reason = 'not-acceptable'} = xmpp:get_error(Err),
+    ct:comment("Checking the message is not archived"),
+    lists:foreach(
+      fun(NS) ->
+	      QID = p1_rand:get_string(),
+	      Query = if NS == ?NS_MAM_TMP ->
+			      #mam_query{xmlns = NS, with = Blocked, id = QID};
+			 true ->
+			      Fs = mam_query:encode([{with, Blocked}]),
+			      #mam_query{xmlns = NS, id = QID,
+					 xdata = #xdata{type = submit,
+							fields = Fs}}
+		      end,
+	      ID = send_query(Config, Query),
+	      case recv_fin(Config, ID, QID, NS, true) of
+		  #rsm_set{} = RSM -> match_rsm_count(RSM, 0);
+		  undefined -> ok
+	      end
+      end, ?VERSIONS),
+    {U, S, _} = jid:tolower(my_jid(Config)),
+    mod_privacy:remove_user(U, S),
     clean(disconnect(Config)).
 
 get_set_prefs(Config) ->

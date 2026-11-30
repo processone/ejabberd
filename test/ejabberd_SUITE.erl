@@ -494,6 +494,7 @@ db_tests(DB) when DB == mnesia; DB == redis ->
      antispam_report_tests:couple_cases(),
      muc_tests:master_slave_cases(),
      privacy_tests:master_slave_cases(),
+     carbons_tests:db_master_slave_cases(),
      pubsub_tests:master_slave_cases(),
      roster_tests:master_slave_cases(),
      offline_tests:master_slave_cases(DB),
