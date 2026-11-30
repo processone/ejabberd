@@ -260,13 +260,15 @@ process_iq(#iq{type = get, from = From, to = To, id = ID, lang = Lang} = IQ,
 	      Lang, ?T("Choose a username and password to register "
 		       "with this server")),
     IsPreAuth = maps:get(pre_auth, xmpp:get_meta(IQ), false) == true,
+    %% an invitation's token stands for the CAPTCHA (mod_invites_register)
+    CaptchaAsked = maps:get(pre_auth_captcha, xmpp:get_meta(IQ), true) /= false,
     URL = mod_register_opt:redirect_url(Server),
     if (URL /= undefined) and not IsRegistered and not IsPreAuth ->
 	    Desc = str:translate_and_format(Lang, ?T("To register, visit ~s"), [URL]),
 	    xmpp:make_iq_result(
 	      IQ, #register{instructions = Desc,
 			    sub_els = [#oob_x{url = URL}]});
-       IsCaptchaEnabled and not IsRegistered ->
+       IsCaptchaEnabled and not IsRegistered and CaptchaAsked ->
 	    TopInstr = translate:translate(
 			 Lang, ?T("You need a client that supports x:data "
 				  "and CAPTCHA to register")),
