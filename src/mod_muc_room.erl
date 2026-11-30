@@ -987,9 +987,11 @@ handle_info({captcha_succeed, From}, normal_state,
 		   {Nick, #iq{} = IQ} ->
 		       %% A MUC/Sub subscribe held for the CAPTCHA: add_new_user/4
 		       %% returns the reply beside the new state, as for
-		       %% process_iq_mucsub/3
+		       %% process_iq_mucsub/3. The solve is noted for the grace
+		       %% period as a join's is.
 		       Robots = maps:put(From, passed, StateData#state.robots),
-		       StateData1 = StateData#state{robots = Robots},
+		       StateData1 = note_captcha_pass(
+				      From, StateData#state{robots = Robots}),
 		       case add_new_user(From, Nick, IQ, StateData1) of
 			   {result, Res, StateData2} ->
 			       ejabberd_router:route(xmpp:make_iq_result(IQ, Res)),
