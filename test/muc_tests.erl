@@ -447,6 +447,7 @@ master_slave_cases() ->
       master_slave_test(config_password),
       master_slave_test(config_whois),
       master_slave_test(config_members_only),
+      master_slave_test(config_members_only_role),
       master_slave_test(config_moderated),
       master_slave_test(config_private_messages),
       master_slave_test(config_query),
@@ -1479,6 +1480,36 @@ config_members_only_slave(Config) ->
 	       "and '321' (became non-member in members-only room) is set"),
     true = lists:member(110, NewCodes),
     true = lists:member(321, NewCodes),
+    disconnect(Config).
+
+config_members_only_role_master(Config) ->
+    PeerNickJID = peer_muc_jid(Config),
+    ok = master_join(Config),
+    ct:comment("Making the peer a visitor: the moderated room remembers it"),
+    ok = set_role(Config, visitor, <<>>),
+    #muc_user{items = [#muc_item{role = visitor}]} =
+	recv_muc_presence(Config, PeerNickJID, available),
+    ct:comment("Waiting for the peer to leave"),
+    recv_muc_presence(Config, PeerNickJID, unavailable),
+    [104] = set_config(Config, [{membersonly, true}]),
+    put_event(Config, join),
+    done = get_event(Config),
+    ok = leave(Config),
+    disconnect(Config).
+
+%% A role remembered from the open room doesn't let a non-member
+%% into the members-only room
+config_members_only_role_slave(Config) ->
+    MyNickJID = my_muc_jid(Config),
+    {[], _, _} = slave_join(Config),
+    ct:comment("Becoming a visitor"),
+    #muc_user{items = [#muc_item{role = visitor}]} =
+	recv_muc_presence(Config, MyNickJID, available),
+    ok = leave(Config),
+    join = get_event(Config),
+    ct:comment("Fail trying to join the members-only room"),
+    #stanza_error{reason = 'registration-required'} = join(Config),
+    put_event(Config, done),
     disconnect(Config).
 
 config_moderated_master(Config) ->
