@@ -420,6 +420,13 @@ deny_master(Config, {Type, Value}) ->
 		  true -> check_message_blocked(Config, 'not-acceptable');
 		  false -> send_messages(Config)
 	      end,
+	      case Opts of
+		  [iq, message, presence_in, presence_out] ->
+		      %% An active privacy list is not the blocklist
+		      %% (its items deny outbound presences only)
+		      check_blocked_condition(Config, false, [presence]);
+		  _ -> ok
+	      end,
 	      case is_other_blocked(Opts) of
 		  true ->
 		      check_other_blocked(Config, 'not-acceptable', Value, Type);
@@ -494,6 +501,7 @@ block_master(Config) ->
     check_presence_blocked(Config, 'not-acceptable'),
     check_iq_blocked(Config, 'not-acceptable'),
     check_message_blocked(Config, 'not-acceptable'),
+    check_blocked_condition(Config, true, [message, iq, presence]),
     check_other_blocked(Config, 'not-acceptable', other),
     %% We should always be able to communicate with our home server
     server_send_iqs(Config),
@@ -728,6 +736,28 @@ check_message_blocked(Config, Reason) ->
 		  send_recv(Config, #message{type = Type, to = PeerJID}),
 	      #stanza_error{reason = Reason} = xmpp:get_error(Err)
       end, [chat, normal]).
+
+%% XEP-0191: an outbound stanza to a blocked JID gets <not-acceptable/>
+%% with <blocked xmlns='urn:xmpp:blocking:errors'/>
+check_blocked_condition(Config, Expected, Kinds) ->
+    PeerJID = ?config(peer, Config),
+    ct:comment("Checking the <blocked/> condition of the errors"),
+    lists:foreach(
+      fun(Pkt) ->
+	      Err = send_recv(Config, Pkt),
+	      #stanza_error{reason = 'not-acceptable', sub_els = SubEls} =
+		  xmpp:get_error(Err),
+	      Expected = lists:any(
+			   fun(#xmlel{name = <<"blocked">>} = El) ->
+				   fxml:get_tag_attr_s(<<"xmlns">>, El) ==
+				       <<"urn:xmpp:blocking:errors">>;
+			      (_) ->
+				   false
+			   end, SubEls)
+      end, [Pkt || {Kind, Pkt} <- [{message, #message{type = chat, to = PeerJID}},
+				    {iq, #iq{type = get, to = PeerJID, sub_els = [#ping{}]}},
+				    {presence, #presence{to = PeerJID}}],
+		   lists:member(Kind, Kinds)]).
 
 check_presence_blocked(Config, Reason) ->
     PeerJID = ?config(peer, Config),

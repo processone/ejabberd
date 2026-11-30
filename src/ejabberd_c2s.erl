@@ -65,6 +65,9 @@
 -include("translate.hrl").
 
 -define(SETS, gb_sets).
+-ifndef(NS_BLOCKING_ERRORS).
+-define(NS_BLOCKING_ERRORS, <<"urn:xmpp:blocking:errors">>).
+-endif.
 
 -type state() :: xmpp_stream_in:state().
 -export_type([state/0]).
@@ -855,7 +858,7 @@ process_presence_out(#{lserver := LServer, jid := JID,
 	    PrivErrTxt = ?T("Your active privacy list has denied "
 			    "the routing of this stanza."),
 	    PrivErr = xmpp:err_not_acceptable(PrivErrTxt, Lang),
-	    send_error(State1, Pres, PrivErr);
+	    send_error(State1, Pres, blocked_error(State1, Pres, PrivErr));
 	allow when Type == subscribe; Type == subscribed;
 		   Type == unsubscribe; Type == unsubscribed ->
 	    BareFrom = jid:remove_resource(From),
@@ -1009,10 +1012,30 @@ check_privacy_then_route(#{lang := Lang} = State, Pkt) ->
             ErrText = ?T("Your active privacy list has denied "
 			 "the routing of this stanza."),
 	    Err = xmpp:err_not_acceptable(ErrText, Lang),
-	    send_error(State, Pkt, Err);
+	    send_error(State, Pkt, blocked_error(State, Pkt, Err));
         allow ->
 	    ejabberd_router:route(Pkt),
 	    State
+    end.
+
+%% XEP-0191: a stanza to a JID the user has blocked is answered with
+%% <not-acceptable/> carrying <blocked xmlns='urn:xmpp:blocking:errors'/>.
+-spec blocked_error(state(), stanza(), stanza_error()) -> stanza_error().
+blocked_error(#{jid := JID, lserver := LServer}, Pkt,
+	      #stanza_error{sub_els = SubEls} = Err) ->
+    case xmpp:get_to(Pkt) of
+	#jid{} = To ->
+	    case gen_mod:is_loaded(LServer, mod_blocking) andalso
+		 mod_blocking:is_blocked(JID, To) of
+		true ->
+		    Blocked = #xmlel{name = <<"blocked">>,
+				     attrs = [{<<"xmlns">>, ?NS_BLOCKING_ERRORS}]},
+		    Err#stanza_error{sub_els = SubEls ++ [Blocked]};
+		false ->
+		    Err
+	    end;
+	_ ->
+	    Err
     end.
 
 -spec privacy_check_packet(state(), stanza(), in | out) -> allow | deny.
