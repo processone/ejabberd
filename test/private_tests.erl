@@ -40,7 +40,8 @@ single_cases() ->
      [single_test(test_features),
       single_test(test_no_namespace),
       single_test(test_set_get),
-      single_test(test_published)]}.
+      single_test(test_published),
+      single_test(test_extensions_preserved)]}.
 
 test_features(Config) ->
     Server = jid:encode(server_jid(Config)),
@@ -105,9 +106,62 @@ test_published(Config) ->
     end,
     disconnect(Config).
 
+%% A XEP-0402 client stores <extensions/> in a bookmark; editing the bookmark
+%% through Private XML Storage, which has no room for them, must keep them.
+test_extensions_preserved(Config) ->
+    Server = jid:encode(server_jid(Config)),
+    case gen_mod:is_loaded(Server, mod_pubsub) of
+	true ->
+	    #bookmark_conference{jid = RoomJID} = Conference = conference_bookmark(),
+	    Extensions = [#xmlel{name = <<"state">>,
+				 attrs = [{<<"xmlns">>, <<"http://myclient.example/bookmark/state">>},
+					  {<<"minimized">>, <<"true">>}]}],
+	    set_private_bookmarks(Config, [Conference]),
+	    #iq{type = result} =
+		send_recv(
+		  Config,
+		  #iq{type = set,
+		      sub_els = [#pubsub{publish = #ps_publish{
+					    node = ?NS_PEP_BOOKMARKS,
+					    items = [#ps_item{
+							id = jid:encode(RoomJID),
+							sub_els = [xmpp:encode(
+								     #pep_bookmarks_conference{
+									name = <<"Some name">>,
+									autojoin = true,
+									extensions = Extensions})]}]}}]}),
+	    set_private_bookmarks(Config, [Conference#bookmark_conference{name = <<"New name">>}]),
+	    #iq{type = result,
+		sub_els = [#pubsub{items = #ps_items{items = [#ps_item{sub_els = [BookmarkXML]}]}}]} =
+		send_recv(
+		  Config,
+		  #iq{type = get,
+		      sub_els = [#pubsub{items = #ps_items{node = ?NS_PEP_BOOKMARKS}}]}),
+	    #pep_bookmarks_conference{name = <<"New name">>, extensions = Extensions} =
+		xmpp:decode(BookmarkXML),
+	    lists:foreach(
+	      fun(Node) ->
+		      #iq{type = result, sub_els = []} =
+			  send_recv(Config,
+				    #iq{type = set,
+					sub_els = [#pubsub_owner{delete = {Node, <<>>}}]})
+	      end, [?NS_STORAGE_BOOKMARKS, ?NS_PEP_BOOKMARKS]);
+	false ->
+	    ok
+    end,
+    disconnect(Config).
+
 %%%===================================================================
 %%% Internal functions
 %%%===================================================================
+set_private_bookmarks(Config, Conferences) ->
+    #iq{type = result, sub_els = []} =
+        send_recv(
+          Config,
+          #iq{type = set,
+              sub_els = [#private{sub_els = [xmpp:encode(
+                                               #bookmark_storage{conference = Conferences})]}]}).
+
 single_test(T) ->
     list_to_atom("private_" ++ atom_to_list(T)).
 
