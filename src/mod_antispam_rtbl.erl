@@ -55,27 +55,43 @@
 %% @format-begin
 
 start(Server, Opts) ->
-    try get_rtbl_exports(Server, mod_antispam_opt:rtbl_exports(Opts)) of
-        none ->
-            ok;
-        RTBLExports ->
-            Owner = jid:make(Server),
-            maps:foreach(fun(_Type, Nodes) ->
-                            lists:foreach(fun({Host, Node}) ->
-                                             mod_pubsub:create_node(Host,
-                                                                    Server,
-                                                                    Node,
-                                                                    Owner,
-                                                                    <<"flat">>)
-                                          end,
-                                          Nodes)
-                         end,
-                         RTBLExports)
+    try
+        case get_rtbl_exports(Server, mod_antispam_opt:rtbl_exports(Opts)) of
+            none ->
+                ok;
+            RTBLExports ->
+                maps:foreach(fun(_Type, Nodes) ->
+                                lists:foreach(fun({Host, Node}) ->
+                                                 maybe_create_flat_node(Host, Server, Node)
+                                              end,
+                                              Nodes)
+                             end,
+                             RTBLExports)
+        end
     catch
         error:({module_not_loaded, mod_pubsub, Server} = E) ->
             ?CRITICAL_MSG("'mod_antispam->rtbl_exports' configured with option 'auto' but 'mod_pubsub' not loaded for host ~s",
                           [Server]),
-            {error, E}
+            {error, E};
+        E ->
+            E
+    end.
+
+maybe_create_flat_node(PHost, Server, Node) ->
+    Owner = jid:make(Server),
+    case mod_pubsub:create_node(PHost, Server, Node, Owner, <<"flat">>) of
+        {result, _} ->
+            ?INFO_MSG("~p on ~s successfully created new pubsub node ~s/~s.",
+                      [?MODULE, Server, PHost, Node]),
+            ok;
+        {error, #stanza_error{type = cancel, reason = conflict}} ->
+            ?INFO_MSG("~p on ~s skipped creating pubsub node ~s/~s, since it already exists.",
+                      [?MODULE, Server, PHost, Node]),
+            ok;
+        {error, #stanza_error{type = auth, reason = forbidden}} ->
+            ?CRITICAL_MSG("~p on ~s failed to create pubsub node ~s/~s, if this is a local service most likely mod_pubsub's 'flat' plugin is not loaded.",
+                          [?MODULE, Server, PHost, Node]),
+            throw({error, forbidden})
     end.
 
 -spec get_rtbl_exports(Server :: binary()) ->
