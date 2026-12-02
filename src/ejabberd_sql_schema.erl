@@ -240,7 +240,7 @@ table_exists(Host, Table) ->
               case
                   ejabberd_sql:sql_query_t(
                     ?SQL("select @()b exists (select * from pg_tables "
-                         "  where tablename=%(Table)s)"))
+                         "  where tablename=%(Table)s and schemaname=current_schema)"))
               of
                   {selected, [{Res}]} ->
                       Res
