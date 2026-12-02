@@ -20,7 +20,6 @@
 
 %% Macros
 {roster_gateway_workaround, @roster_gateway_workaround@}.
-{full_xml, @full_xml@}.
 {debug, @debug@}.
 {multihost_sql_schema, @multihost_sql_schema@}.
 

@@ -145,14 +145,6 @@ case "$enable_erlang_version_check" in
 		;;
 esac
 
-AC_ARG_ENABLE(full_xml,
-[AS_HELP_STRING([--enable-full-xml],[use XML features in XMPP stream (ex: CDATA) (default: no, requires XML compliant clients)])],
-[case "${enableval}" in
-  yes) full_xml=true ;;
-  no)  full_xml=false ;;
-  *) AC_MSG_ERROR(bad value ${enableval} for --enable-full-xml) ;;
-esac],[full_xml=false])
-
 ENABLEGROUP=""
 AC_ARG_ENABLE(group,
   [AS_HELP_STRING([--enable-group[[=GROUP]]], [specify the group of the account defined in --enable-user (default: no)])],
@@ -335,7 +327,6 @@ AC_MSG_RESULT([build tool to use (change using --with-rebar): $rebar])
 
 AC_SUBST(roster_gateway_workaround)
 AC_SUBST(multihost_sql_schema)
-AC_SUBST(full_xml)
 AC_SUBST(odbc)
 AC_SUBST(mssql)
 AC_SUBST(mysql)
