@@ -319,7 +319,7 @@ try_register_or_set_password(User, Server, Password,
 	{UserP, #jid{user = User2, lserver = Server}} when UserP == User2 ->
 	    case xmpp:get_meta(IQ, disable_password_change, false) of
 		true ->
-		    Txt = ?T("Account must me authenticated with current password"),
+		    Txt = ?T("Account must be authenticated with current password"),
 		    make_stripped_error(IQ, xmpp:err_not_allowed(Txt, Lang));
 		_ ->
 		    try_set_password(User, Server, Password, IQ)

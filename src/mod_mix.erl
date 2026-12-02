@@ -687,7 +687,7 @@ ownership_error(Pkt) ->
 
 -spec not_allowed(stanza()) -> stanza_error().
 not_allowed(Pkt) ->
-    Txt = ?T("You are not allowed to do this operations"),
+    Txt = ?T("You are not allowed to do this operation"),
     xmpp:err_not_allowed(Txt, xmpp:get_lang(Pkt)).
 
 %%%===================================================================
