@@ -4,21 +4,35 @@
 %%   https://docs.ejabberd.im/developer/extending-ejabberd/localization/
 
 {" (Add * to the end of field to match substring)"," (Добавьте * в конец поля для поиска подстроки)"}.
+{"{{ app_name }} already installed?","{{ app_name }} уже установлено?"}.
 {" has set the subject to: "," установил(а) тему: "}.
+{"{{ inviter }} has invited you to connect!","{{ inviter }} пригласил вас добавить его в друзья!"}.
 {"# participants","# участников"}.
 {"A description of the node","Описание узла"}.
 {"A friendly name for the node","Легко запоминаемое имя для узла"}.
+{"A fully-featured desktop chat client for Windows and Linux.","Полнофункциональный настольный чат-клиент для Windows и Linux."}.
+{"A lightweight and powerful XMPP client for iPhone and iPad. It provides an easy way to talk and share moments with your friends.","Легкий и функциональный XMPP-клиент для iPhone и iPad. Он позволяет легко общаться с друзьями и делиться с ними яркими моментами."}.
+{"A modern open-source chat client for iPhone and iPad. It is easy to use and has a clean user interface.","Современный чат-клиент с открытым исходным кодом для iPhone и iPad. Он прост в использовании и отличается лаконичным интерфейсом."}.
+{"A modern open-source chat client for Mac. It is easy to use and has a clean user interface.","Современный чат-клиент с открытым исходным кодом для Mac. Он прост в использовании и имеет лаконичный интерфейс."}.
+{"A modern open-source chat client for the desktop. It focuses on providing a clean and reliable Jabber/XMPP experience while having your privacy in mind.","Современный клиент для чата с открытым исходным кодом для настольных компьютеров. Он ориентирован на обеспечение удобного и надежного взаимодействия по протоколу Jabber/XMPP с учетом требований конфиденциальности."}.
 {"A password is required to enter this room","Чтобы войти в эту конференцию, нужен пароль"}.
 {"A Web Page","Веб-страница"}.
+{"Accept invite using {{ app_name }}","Принять приглашение с помощью {{ app_name }}"}.
 {"Accept","Принять"}.
 {"Access denied by service policy","Доступ запрещён политикой службы"}.
 {"Access model","Правила доступа"}.
 {"Account doesn't exist","Учётная запись не существует"}.
 {"Action on user","Действие над пользователем"}.
+{"Add {{ inviter }} to your contact list","Добавьте {{ inviter }} в свой список контактов"}.
+{"Add a few specific options to a certain upload host previously defined in the mod_http_upload 'hosts' option. Right now only 'name' and 'vcard' can be defined here. This is similar to the toplevel _`append_host_config`_ option, but in this case it's applied to this module options.","Добавляет несколько конкретных параметров к определённому хосту для загрузки, ранее заданному в параметре 'hosts' модуля mod_http_upload. В настоящее время здесь можно задать только параметры 'name' и 'vcard'. Это аналогично параметру верхнего уровня _`append_host_config`_, но в данном случае он применяется к параметрам данного модуля."}.
+{"Add Contact","Добавить контакт"}.
+{"Add to contact list","Добавить в список контактов"}.
 {"Add User","Добавить пользователя"}.
 {"Administration of ","Администрирование "}.
 {"Administration","Администрирование"}.
 {"Administrator privileges required","Требуются права администратора"}.
+{"After clicking the button you will be taken to {{ app_name }} to finish setting up your new {{ site_name }} account.","После нажатия на кнопку вы будете перенаправлены на сайт {{ app_name }}, чтобы завершить настройку вашей новой учетной записи на {{ site_name }}."}.
+{"After successfully installing {{ app_name }}, come back to this page and <strong>continue with Step 2</strong>.","После успешной установки {{ app_name }} вернитесь на эту страницу и <strong>перейдите к шагу 2</strong>."}.
 {"All activity","Вся статистика"}.
 {"All Users","Все пользователи"}.
 {"Allow subscription","Разрешить подписку"}.
@@ -46,8 +60,11 @@
 {"Anyone with Voice","Любой с голосовым доступом"}.
 {"Anyone","Любой"}.
 {"API Commands","Команды API"}.
+{"Apple Store Logo","Логотип Apple Store"}.
 {"April","апреля"}.
 {"Arguments","Аргументы"}.
+{"As a final reminder, your account details are shown below:","В заключение напоминаем, что реквизиты вашего счета приведены ниже:"}.
+{"Assign a hat to a user","Назначить роль пользователю"}.
 {"Attribute 'channel' is required for this request","Атрибут 'channel' является обязательным для этого запроса"}.
 {"Attribute 'id' is mandatory for MIX messages","Атрибут 'id' является обязательным для MIX сообщений"}.
 {"Attribute 'jid' is not allowed here","Атрибут 'jid' здесь недопустим"}.
@@ -60,6 +77,9 @@
 {"Backup to File at ","Резервное копирование в файл на "}.
 {"Backup","Резервное копирование"}.
 {"Bad format","Неправильный формат"}.
+{"BAD REQUEST","НЕПРАВИЛЬНЫЙ ЗАПРОС"}.
+{"Beagle IM by Tigase, Inc. is a lightweight and powerful XMPP client for macOS.","Beagle IM от Tigase, Inc. — это компактный и мощный XMPP-клиент для macOS."}.
+{"Beagle IM Logo","Логотип Beagle IM"}.
 {"Birthday","День рождения"}.
 {"Both the username and the resource are required","Требуются имя пользователя и ресурс"}.
 {"Bytestream already activated","Поток данных уже активирован"}.
@@ -76,6 +96,7 @@
 {"Channel JID","JID канала"}.
 {"Channels","Каналы"}.
 {"Characters not allowed:","Недопустимые символы:"}.
+{"Chat address (JID)","Адрес чата (JID)"}.
 {"Chatroom configuration modified","Конфигурация комнаты изменилась"}.
 {"Chatroom is created","Комната создана"}.
 {"Chatroom is destroyed","Комната уничтожена"}.
@@ -83,17 +104,31 @@
 {"Chatroom is stopped","Комната остановлена"}.
 {"Chatrooms","Комнаты"}.
 {"Choose a username and password to register with this server","Выберите имя пользователя и пароль для регистрации на этом сервере"}.
+{"Choose a username, this will become the first part of your new chat address.","Выберите имя пользователя — оно станет первой частью вашего нового адреса в чате."}.
 {"Choose storage type of tables","Выберите тип хранения таблиц"}.
 {"Choose whether to approve this entity's subscription.","Решите: предоставить ли подписку этому объекту."}.
 {"City","Город"}.
+{"Click the button to open the Dino website where you can download and install it on your PC.","Нажмите на кнопку, чтобы перейти на сайт Dino, где вы сможете скачать и установить программу на свой компьютер."}.
 {"Client acknowledged more stanzas than sent by server","Клиент подтвердил больше сообщений чем было отправлено сервером"}.
+{"Close","Закрыть"}.
 {"Clustering","Кластеризация"}.
 {"Commands","Команды"}.
 {"Conference room does not exist","Конференция не существует"}.
 {"Configuration of room ~s","Конфигурация комнаты ~s"}.
 {"Configuration","Конфигурация"}.
+{"Congratulations!","Поздравляем!"}.
 {"Contact Addresses (normally, room owner or owners)","Контактные адреса (обычно владелец или владельцы комнаты)"}.
+{"Contacts","Контакты"}.
+{"Conversations is a Jabber/XMPP client for Android 6.0+ smartphones that has been optimized to provide a unique mobile experience.","«Conversations» — это клиент Jabber/XMPP для смартфонов под управлением Android 6.0 и выше, оптимизированный для обеспечения уникального мобильного опыта."}.
+{"Conversations Logo","Логотип «Conversations»"}.
+{"Copied!","Скопировано!"}.
+{"Copy to clipboard","Скопировать в буфер обмена"}.
 {"Country","Страна"}.
+{"Create a Hat","Создать роль"}.
+{"Create Account","Создать аккаунт"}.
+{"Create an account","Создать учетную запись"}.
+{"Creating an account will allow to communicate with other people on <strong>{{ site_name }}</strong> and other services on the XMPP network.","Создание учётной записи позволит вам общаться с другими пользователями на <strong>{{ site_name }}</strong> и других сервисах в сети XMPP."}.
+{"Creating an account will allow to communicate with <strong>{{ inviter }}</strong> and other people on <strong>{{ site_name }}</strong> and other services on the XMPP network.","Создание учётной записи позволит вам общаться с <strong>{{ inviter }}</strong> и другими пользователями на <strong>{{ site_name }}</strong>, а также на других сервисах в сети XMPP."}.
 {"Current Discussion Topic","Текущая тема обсуждения"}.
 {"Database failure","Ошибка базы данных"}.
 {"Database Tables Configuration at ","Конфигурация таблиц базы данных на "}.
@@ -105,8 +140,16 @@
 {"Delete User","Удалить пользователя"}.
 {"Deliver event notifications","Доставлять уведомления о событиях"}.
 {"Deliver payloads with event notifications","Доставлять вместе с уведомлениями o публикациях сами публикации"}.
+{"Destroy a Hat","Уничтожить роль"}.
+{"Dino Logo","Логотип «Дино»"}.
+{"Disable User","Отключить пользователя"}.
 {"Disc only copy","только диск"}.
 {"Don't tell your password to anybody, not even the administrators of the XMPP server.","Не говорите никому свой пароль, даже администраторам сервера."}.
+{"Download and install {{ app_name }} below:","Скачайте и установите {{ app_name }} ниже:"}.
+{"Download Dino for Linux","Скачать Dino для Linux"}.
+{"Download from Mac App Store","Скачать из Mac App Store"}.
+{"Download Gajim","Скачать Gajim"}.
+{"Download Renga for Haiku","Скачать Renga для Haiku"}.
 {"Dump Backup to Text File at ","Копирование в текстовый файл на "}.
 {"Dump to Text File","Копирование в текстовый файл"}.
 {"Duplicated groups are not allowed by RFC6121","Группы с одинаковыми названиями запрещены стандартом RFC6121"}.
@@ -128,12 +171,15 @@
 {"Enable message archiving","Включить хранение сообщений"}.
 {"Enabling push without 'node' attribute is not supported","Включение push-режима без атрибута 'node' не поддерживается"}.
 {"End User Session","Завершить сеанс пользователя"}.
+{"Enter a secure password that you do not use anywhere else.","Введите надежный пароль, который вы нигде больше не используете."}.
 {"Enter nickname you want to register","Введите псевдоним, который Вы хотели бы зарегистрировать"}.
 {"Enter path to backup file","Введите путь к резервному файлу"}.
 {"Enter path to jabberd14 spool dir","Введите путь к директории спула jabberd14"}.
 {"Enter path to jabberd14 spool file","Введите путь к файлу из спула jabberd14"}.
 {"Enter path to text file","Введите путь к текстовому файлу"}.
+{"Enter the corresponding password.","Введите соответствующий пароль."}.
 {"Enter the text you see","Введите увиденный текст"}.
+{"Enter the username you use to log into this service.","Введите имя пользователя, которое вы используете для входа в этот сервис."}.
 {"Erlang XMPP Server","Сервер XMPP на Erlang"}.
 {"Exclude Jabber IDs from CAPTCHA challenge","Исключить показ капчи для списка Jabber ID"}.
 {"Export all tables as SQL queries to a file:","Экспортировать все таблицы в виде SQL запросов в файл:"}.
@@ -142,40 +188,64 @@
 {"External component failure","Ошибка внешнего сервиса"}.
 {"External component timeout","Таймаут внешнего сервиса"}.
 {"Failed to activate bytestream","Ошибка при активировании потока данных"}.
+{"Failed to copy data","Не удалось скопировать данные"}.
 {"Failed to extract JID from your voice request approval","Ошибка обработки JID из вашего запроса на право голоса"}.
 {"Failed to map delegated namespace to external component","Не получилось найти внешний сервис, делегирующий это пространство имён"}.
 {"Failed to parse HTTP response","Ошибка разбора HTTP ответа"}.
 {"Failed to process option '~s'","Ошибка обработки опции '~s'"}.
 {"Family Name","Фамилия"}.
 {"FAQ Entry","Часто задаваемые вопросы"}.
+{"F-Droid Store Logo","Логотип магазина F-Droid"}.
 {"February","февраля"}.
 {"File larger than ~w bytes","Файл больше ~w байт"}.
 {"Fill in the form to search for any matching XMPP User","Заполните форму для поиска совпадающих пользователей XMPP"}.
+{"Form Error","Ошибка в форме"}.
 {"Friday","Пятница"}.
 {"From ~ts","От ~ts"}.
 {"Full List of Room Admins","Полный список админов комнаты"}.
 {"Full List of Room Owners","Полный список владельцев комнаты"}.
 {"Full Name","Полное имя"}.
+{"Gajim Logo","Логотип Gajim"}.
+{"Get List of Active Users","Получить список активных пользователей"}.
+{"Get List of Disabled Users","Получить список отключенных пользователей"}.
+{"Get List of Idle Users","Получить список неактивных пользователей"}.
 {"Get List of Online Users","Получить список подключённых пользователей"}.
 {"Get List of Registered Users","Получить список зарегистрированных пользователей"}.
+{"Get Number of Active Users","Получить количество активных пользователей"}.
+{"Get Number of Disabled Users","Получить количество отключенных пользователей"}.
+{"Get Number of Idle Users","Получить количество неактивных пользователей"}.
 {"Get Number of Online Users","Получить количество подключённых пользователей"}.
 {"Get Number of Registered Users","Получить количество зарегистрированных пользователей"}.
 {"Get Pending","Получить отложенные"}.
+{"Get started","Начать работу"}.
 {"Get User Last Login Time","Получить время последнего подключения пользователя"}.
+{"Get User Roster","Запросить список контактов пользователя"}.
 {"Get User Statistics","Получить статистику по пользователю"}.
 {"Given Name","Имя"}.
+{"Google Play Store Logo","Логотип Google Play Store"}.
 {"Grant voice to this person?","Предоставить голос?"}.
 {"has been banned","запретили входить в комнату"}.
 {"has been kicked because of a system shutdown","выгнали из комнаты из-за останова системы"}.
 {"has been kicked because of an affiliation change","выгнали из комнаты вследствие смены ранга"}.
 {"has been kicked because the room has been changed to members-only","выгнали из комнаты потому что она стала только для членов"}.
 {"has been kicked","выгнали из комнаты"}.
+{"Hash computed from the list of hats available in a room","Хэш, вычисляемый на основе списка ролей, доступных в комнате"}.
 {"Hash of the vCard-temp avatar of this room","Хэш временного аватара vCard этой комнаты"}.
+{"Hat hue","Цвет заголовка группы"}.
+{"Hat title","Название группы"}.
 {"Hat URI","URI шляпы"}.
 {"Hats limit exceeded","Превышено ограничение шляп"}.
+{"Hey, <strong class=\"text-alert\">{{ username }}</strong>, if you'd like to change your password, maybe because you forgot your old one, you've come to the right place!","Привет, <strong class=\"text-alert\">{{ username }}</strong>, если ты хочешь сменить пароль, например, потому что забыл старый, то ты попал по адресу!"}.
+{"Hide","Скрыть"}.
+{"Hint","Подсказка"}.
 {"Host unknown","Неизвестное имя сервера"}.
+{"Hostname invalid","Недопустимое имя хоста"}.
 {"HTTP File Upload","Передача файлов по HTTP"}.
 {"Idle connection","Неиспользуемое соединение"}.
+{"If checked once an account is created using this invite, it will automatically be added to your contact list.","Если этот флажок установлен, то после создания учетной записи с использованием этого приглашения она автоматически будет добавлена в ваш список контактов."}.
+{"If this is not you, please disregard!","Если это не о вас, пожалуйста, не обращайте внимания!"}.
+{"If you already have {{ app_name }} installed, we recommend that you continue the account creation process using the app by clicking on the button below:","Если у вас уже установлено приложение {{ app_name }}, мы рекомендуем продолжить процесс создания учетной записи с помощью этого приложения, нажав на кнопку ниже:"}.
+{"If you don't have an XMPP client installed yet, here's a list of suitable clients for your platform.","Если у вас ещё не установлен клиент XMPP, вот список подходящих клиентов для вашей платформы."}.
 {"If you don't see the CAPTCHA image here, visit the web page.","Если вы не видите изображение капчи, перейдите по ссылке."}.
 {"Import Directory","Импорт из директории"}.
 {"Import File","Импорт из файла"}.
@@ -194,6 +264,7 @@
 {"Incorrect value of 'action' in data form","Некорректное значение 'action' в форме данных"}.
 {"Incorrect value of 'path' in data form","Некорректное значение 'path' в форме данных"}.
 {"Installed Modules:","Установленные модули:"}.
+{"Installed ok? Great! <strong>Click or tap the button below</strong> to accept your invite and continue with your account setup:","Установка прошла успешно? Отлично! <strong>Нажмите или коснитесь кнопки ниже</strong>, чтобы принять приглашение и продолжить настройку учетной записи:"}.
 {"Install","Установить"}.
 {"Insufficient privilege","Недостаточно прав"}.
 {"Internal server error","Внутренняя ошибка сервера"}.
@@ -201,6 +272,13 @@
 {"Invalid node name","Недопустимое имя узла"}.
 {"Invalid 'previd' value","Недопустимое значение 'previd'"}.
 {"Invitations are not allowed in this conference","Рассылка приглашений отключена в этой конференции"}.
+{"Invite expired","Срок действия приглашения истек"}.
+{"Invite Expired","Срок Действия Приглашения Истек"}.
+{"Invite Options","Параметры приглашения"}.
+{"Invite to {{ site_name }}","Приглашение на {{ site_name }}"}.
+{"Invite User","Пригласить пользователя"}.
+{"Invites","Приглашения"}.
+{"Invite","Пригласить"}.
 {"IP addresses","IP адреса"}.
 {"is now known as","изменил(а) имя на"}.
 {"It is not allowed to send error messages to the room. The participant (~s) has sent an error message (~s) and got kicked from the room","Запрещено посылать сообщения об ошибках в эту комнату. Участник (~s) послал сообщение об ошибке (~s) и был выкинут из комнаты"}.
@@ -210,6 +288,7 @@
 {"January","января"}.
 {"JID normalization denied by service policy","Нормализация JID запрещена правилами службы"}.
 {"JID normalization failed","Ошибка нормализации JID"}.
+{"Join {{ site_name }} with {{ app_name }}","Подключите {{ site_name }} через {{ app_name }}"}.
 {"Joined MIX channels of ~ts","Присоединился к MIX каналам ~ts"}.
 {"Joined MIX channels:","Присоединился к MIX каналам:"}.
 {"joins the room","вошёл(а) в комнату"}.
@@ -221,9 +300,13 @@
 {"Last message","Последнее сообщение"}.
 {"Last month","За последний месяц"}.
 {"Last year","За последний год"}.
+{"Launch {{ app_name }} and sign in using your account credentials.","Запустите {{ app_name }} и войдите в систему, используя данные своей учетной записи."}.
+{"Launch Beagle IM, and select \\'Yes\\' to add a new account. Click the \\'+\\' button under the empty account list and then enter your credentials.","Запустите Beagle IM и выберите \\'Да\\', чтобы добавить новую учетную запись. Нажмите кнопку \\'+\\' под пустым списком учетных записей, а затем введите свои учетные данные."}.
 {"Least significant bits of SHA-256 hash of text should equal hexadecimal label","Младшие значимые биты хэша SHA-256 текста должны быть равны шестнадцатеричной метке"}.
 {"leaves the room","вышел(а) из комнаты"}.
+{"List of Hats","Список групп"}.
 {"List users with hats","Список пользователей с шляпами"}.
+{"Log in via web","Войти через веб-сайт"}.
 {"Logged Out","Вышел"}.
 {"Logging","Ведение журнала"}.
 {"Make participants list public","Сделать список участников видимым всем"}.
@@ -240,9 +323,11 @@
 {"Max payload size in bytes","Максимальный размер полезной нагрузки в байтах"}.
 {"Maximum file size","Максимальный размер файла"}.
 {"Maximum Number of History Messages Returned by Room","Максимальное количество сообщений истории, возвращаемых комнатой"}.
+{"Maximum number of invites reached","Достигнуто максимальное количество приглашений"}.
 {"Maximum number of items to persist","Максимальное число сохраняемых публикаций"}.
 {"Maximum Number of Occupants","Максимальное количество участников"}.
 {"May","мая"}.
+{"Members are allowed to invite others","Участники могут приглашать других"}.
 {"Membership is required to enter this room","В эту конференцию могут входить только её члены"}.
 {"Memorize your password, or write it in a paper placed in a safe place. In XMPP there isn't an automated way to recover your password if you forget it.","Запомните пароль или запишите его на бумаге, которую сохраните в безопасном месте. В XMPP'е нет автоматизированного средства восстановления пароля в том случае, если вы его забудете."}.
 {"Mere Availability in XMPP (No Show Value)","Простая доступность в XMPP (значение «No Show»)"}.
@@ -256,7 +341,7 @@
 {"Moderator privileges required","Требуются права модератора"}.
 {"Moderators Only","Только модераторам"}.
 {"Moderator","Модератор"}.
-{"Module failed to handle the query","Ошибка модуля при обработке запроса"}.
+{"Monal Logo","Логотип Monal"}.
 {"Monday","Понедельник"}.
 {"Multicast","Мультикаст"}.
 {"Multiple <item/> elements are not allowed by RFC6121","Множественные элементы <item/> запрещены стандартом RFC6121"}.
@@ -267,6 +352,7 @@
 {"Neither 'jid' nor 'nick' attribute found","Не найден атрибут 'jid' или 'nick'"}.
 {"Neither 'role' nor 'affiliation' attribute found","Не найден атрибут 'role' или 'affiliation'"}.
 {"Never","Никогда"}.
+{"New Password","Новый пароль"}.
 {"New Password:","Новый пароль:"}.
 {"Nickname can't be empty","Псевдоним не может быть пустым значением"}.
 {"Nickname Registration at ","Регистрация псевдонима на "}.
@@ -311,12 +397,16 @@
 {"None","Нет"}.
 {"Not allowed","Недопустимо"}.
 {"Not Found","Не Найдено"}.
+{"NOT FOUND","НЕ НАЙДЕНО"}.
 {"Not subscribed","Нет подписки"}.
 {"Notify subscribers when items are removed from the node","Уведомлять подписчиков об удалении публикаций из сборника"}.
 {"Notify subscribers when the node configuration changes","Уведомлять подписчиков об изменении конфигурации сборника"}.
 {"Notify subscribers when the node is deleted","Уведомлять подписчиков об удалении сборника"}.
 {"November","ноября"}.
+{"Number of active users","Количество активных пользователей"}.
 {"Number of answers required","Количество требуемых ответов"}.
+{"Number of disabled users","Количество отключенных пользователей"}.
+{"Number of idle users","Количество ожидающих пользователей"}.
 {"Number of occupants","Число присутствующих"}.
 {"Number of Offline Messages","Количество недоставленных сообщений"}.
 {"Number of online users","Количество подключённых пользователей"}.
@@ -344,14 +434,20 @@
 {"Only service administrators are allowed to send service messages","Только администратор службы может посылать служебные сообщения"}.
 {"Only those on a whitelist may associate leaf nodes with the collection","Только участники из белого списка могут связывать конечные узлы с коллекцией"}.
 {"Only those on a whitelist may subscribe and retrieve items","Только участники из белого списка могут подписываться и получать элементы"}.
+{"Open the app","Откройте приложение"}.
 {"Organization Name","Название организации"}.
 {"Organization Unit","Отдел организации"}.
 {"Other Modules Available:","Другие доступные модули:"}.
+{"Other software","Прочее программное обеспечение"}.
 {"Outgoing s2s Connections","Исходящие s2s-соединения"}.
 {"Owner privileges required","Требуются права владельца"}.
 {"Packet relay is denied by service policy","Пересылка пакетов запрещена политикой службы"}.
+{"Page navigation","Навигация по страницам"}.
 {"Participant ID","ИД участника"}.
 {"Participant","Участник"}.
+{"Password Change Success","Пароль успешно изменен"}.
+{"Password invalid","Неверный пароль"}.
+{"Password reset error","Ошибка при сбросе пароля"}.
 {"Password Verification","Проверка пароля"}.
 {"Password Verification:","Проверка пароля:"}.
 {"Password","Пароль"}.
@@ -365,6 +461,9 @@
 {"Ping query is incorrect","Некорректный пинг-запрос"}.
 {"Ping","Пинг"}.
 {"Please note that these options will only backup the builtin Mnesia database. If you are using the ODBC module, you also need to backup your SQL database separately.","Заметьте, что здесь производится резервное копирование только встроенной базы данных Mnesia. Если Вы также используете другое хранилище данных (например с помощью модуля ODBC), то его резервное копирование следует осуществлять отдельно."}.
+{"Please provide a password! Minimum length: {{ password_min_length }}","Пожалуйста, введите пароль! Минимальная длина: {{ password_min_length }}"}.
+{"Please provide a password!","Пожалуйста, введите пароль!"}.
+{"Please provide a valid username!","Пожалуйста, введите действительное имя пользователя!"}.
 {"Please, wait for a while before sending new voice request","Пожалуйста, подождите перед тем как подать новый запрос на право голоса"}.
 {"Pong","Понг"}.
 {"Possessing 'ask' attribute is not allowed by RFC6121","Наявность атрибута 'ask' запрещено стандартом RFC6121"}.
@@ -374,6 +473,7 @@
 {"Previous session PID has exited","Процесс предыдущей сессии завершён"}.
 {"Previous session PID is dead","Предыдущая сессия мертва"}.
 {"Previous session timed out","Предыдущая сессия не отвечает"}.
+{"Previous","Предыдущий"}.
 {"private, ","приватная, "}.
 {"Public","Публичная"}.
 {"Publish model","Модель публикации"}.
@@ -391,15 +491,24 @@
 {"Receive notification of new items only","Получать уведомления только о новых элементах"}.
 {"Receive notification of new nodes only","Получать уведомления только о новых узлах"}.
 {"Recipient is not in the conference room","Адресата нет в конференции"}.
+{"Re-Enable User","Повторно включить пользователя"}.
 {"Register an XMPP account","Зарегистрировать учётную запись XMPP"}.
+{"Register on {{ site_name }}","Зарегистрируйтесь на {{ site_name }}"}.
 {"Register","Зарегистрировать"}.
+{"Registration error","Ошибка регистрации"}.
+{"Registration Error","Ошибка Регистрации"}.
+{"Registration Form","Регистрационная форма"}.
+{"Registration Success","Регистрация прошла успешно"}.
 {"Remote copy","не хранится локально"}.
 {"Remove a hat from a user","Снять шляпу с Пользователь"}.
-{"Remove User","Удалить пользователя"}.
+{"Remove User","Убрать пользователя"}.
+{"Renga Logo","Логотип Renga"}.
 {"Replaced by new connection","Заменено новым соединением"}.
 {"Request has timed out","Истекло время ожидания запроса"}.
 {"Request is ignored","Запрос игнорируется"}.
 {"Requested role","Запрошенная роль"}.
+{"Reset Password on {{ site_name }}","Сброс пароля на {{ site_name }}"}.
+{"Reset Password","Сбросить пароль"}.
 {"Resources","Ресурсы"}.
 {"Restart Service","Перезапустить службу"}.
 {"Restore Backup from File at ","Восстановление из резервной копии на "}.
@@ -421,16 +530,21 @@
 {"Roster size","Размер списка контактов"}.
 {"Running Nodes","Работающие узлы"}.
 {"~s invites you to the room ~s","~s приглашает вас в комнату ~s"}.
+{"Sad person holding empty box","Печальный человек, держащий пустую коробку"}.
 {"Saturday","Суббота"}.
+{"Scan invite code","Отсканируйте код приглашения"}.
+{"Scan with mobile device","Отсканируйте с помощью мобильного устройства"}.
 {"Search from the date","Поиск с даты"}.
 {"Search Results for ","Результаты поиска в "}.
-{"Search the text","Поиск по тексту"}.
+{"Search the text (obsolete)","Поиск по тексту (устарело)"}.
 {"Search until the date","Поиск до даты"}.
 {"Search users in ","Поиск пользователей в "}.
+{"Select","Выбрать"}.
 {"Send announcement to all online users on all hosts","Разослать объявление всем подключённым пользователям на всех виртуальных серверах"}.
 {"Send announcement to all online users","Разослать объявление всем подключённым пользователям"}.
 {"Send announcement to all users on all hosts","Разослать объявление всем пользователям на всех виртуальных серверах"}.
 {"Send announcement to all users","Разослать объявление всем пользователям"}.
+{"Send this invite to your device","Отправить это приглашение на ваше устройство"}.
 {"September","сентября"}.
 {"Server:","Сервер:"}.
 {"Service list retrieval timed out","Истекло время ожидания запроса списка служб"}.
@@ -441,21 +555,36 @@
 {"Show Integral Table","Показать интегральную таблицу"}.
 {"Show Occupants Join/Leave","Показать присоединение/выход участников"}.
 {"Show Ordinary Table","Показать обычную таблицу"}.
+{"Showing apps for <span class='platform-name'>your current platform</span> only. You may also <a href='#' id='show-all-clients-button' tabindex=\"{{ tabidx }}\">view all apps.</a>","Отображаются приложения только для <span class='platform-name'>вашей текущей платформы</span>. Вы также можете <a href='#' id='show-all-clients-button' tabindex=\"{{ tabidx }}\">просмотреть все приложения.</a>"}.
+{"Show","Показать"}.
 {"Shut Down Service","Остановить службу"}.
+{"Siskin IM Logo","Логотип Siskin IM"}.
 {"SOCKS5 Bytestreams","Передача файлов через SOCKS5"}.
 {"Some XMPP clients can store your password in the computer, but you should do this only in your personal computer for safety reasons.","Некоторые XMPP-клиенты могут сохранять пароль на вашем компьютере, поэтому делайте это только на личном компьютере."}.
+{"Sorry, it looks like this invite code has expired!","Извините, похоже, срок действия этого кода приглашения истек!"}.
+{"Sorry, there was a problem changing your account password.","Извините, при смене пароля вашей учетной записи возникла проблема."}.
+{"Sorry, there was a problem registering your account.","Извините, при регистрации вашей учетной записи возникла проблема."}.
 {"Sources Specs:","Характеристики источников:"}.
 {"Specify the access model","Укажите механизм управления доступом"}.
 {"Specify the event message type","Укажите тип сообщения о событии"}.
 {"Specify the publisher model","Условия публикации"}.
 {"Stanza id is not valid","Строфа неправильная"}.
 {"Stanza ID","ИД строфы"}.
+{"Startpage","Главная страница"}.
 {"Statically specify a replyto of the node owner(s)","Статически указать кому отчечать (replyto) владельца(ев) узла"}.
+{"Step 1: Download and install {{ app_name }}","Шаг 1: Загрузите и установите {{ app_name }}"}.
+{"Step 1: Install {{ app_name }}","Шаг 1: Установите {{ app_name }}"}.
+{"Step 2: Activate your account","Шаг 2: Активируйте свою учетную запись"}.
+{"Step 2: Connect {{ app_name }} to your new account","Шаг 2: Подключите {{ app_name }} к своей новой учетной записи"}.
 {"Stopped Nodes","Остановленные узлы"}.
 {"Store binary backup:","Сохранить бинарную резервную копию:"}.
 {"Store plain text backup:","Сохранить текстовую резервную копию:"}.
 {"Stream management is already enabled","Управление потоком уже активировано"}.
 {"Stream management is not enabled","Управление потоком не активировано"}.
+{"<strong>{{ site_name }}</strong> is part of XMPP, a secure and decentralized messaging network. To begin chatting using <strong>{{ app_name }}</strong> you need to first register an account.","<strong>{{ site_name }}</strong> является частью XMPP — безопасной и децентрализованной сети обмена сообщениями. Чтобы начать общаться с помощью <strong>{{ app_name }}</strong>, вам необходимо сначала зарегистрировать аккаунт."}.
+{"<strong>{{ site_name }}</strong> is part of XMPP, a secure and decentralized messaging network. To begin chatting you need to first register an account.","<strong>{{ site_name }}</strong> является частью XMPP — безопасной и децентрализованной сети обмена сообщениями. Чтобы начать общаться, вам необходимо сначала зарегистрировать аккаунт."}.
+{"<strong>No suitable software installed right now?</strong> You can also log in to your account through our online web chat!","<strong>У вас пока не установлено подходящее программное обеспечение?</strong> Вы также можете войти в свою учетную запись через наш онлайн-чат!"}.
+{"<strong>Tip:</strong> You can open this invite on your mobile device by scanning a barcode with your camera.","<strong>Совет:</strong> Вы можете открыть это приглашение на мобильном устройстве, отсканировав штрих-код с помощью камеры."}.
 {"Subject","Тема"}.
 {"Submitted","Отправлено"}.
 {"Submit","Отправить"}.
@@ -463,6 +592,7 @@
 {"Subscribers may publish","Подписчики могут публиковать"}.
 {"Subscription requests must be approved and only subscribers may retrieve items","Запросы на подписку должны быть одобрены, и только подписчики могут получать элементы"}.
 {"Subscriptions are not allowed","Подписки недопустимы"}.
+{"Suggested Name","Предлагаемое имя"}.
 {"Sunday","Воскресенье"}.
 {"Text associated with a picture","Текст, связанный с изображением"}.
 {"Text associated with a sound","Текст, связанный со звуком"}.
@@ -486,6 +616,9 @@
 {"The JIDs of those to contact with questions","JID тех, к кому можно обратиться с вопросами"}.
 {"The JIDs of those with an affiliation of owner","JID тех, кто связан с владельцем"}.
 {"The JIDs of those with an affiliation of publisher","JID тех, кто связан с издателем"}.
+{"The list of all active users","Список всех активных пользователей"}.
+{"The list of all disabled users","Список всех отключенных пользователей"}.
+{"The list of all idle users","Список всех неактивных пользователей"}.
 {"The list of all online users","Список всех подключённых пользователей"}.
 {"The list of all users","Список всех пользователей"}.
 {"The list of JIDs that may associate leaf nodes with a collection","Список JID, которые могут связывать листовые узлы с коллекцией"}.
@@ -507,17 +640,22 @@
 {"The presence states for which an entity wants to receive notifications","Состояния присутствия, для которых сущность хочет получать уведомления"}.
 {"The query is only allowed from local users","Запрос доступен только для локальных пользователей"}.
 {"The query must not contain <item/> elements","Запрос не должен содержать элементов <item/>"}.
+{"The role","Роль"}.
 {"The room subject can be modified by participants","Тема комнаты может быть изменена участниками"}.
 {"The semantic type information of data in the node, usually specified by the namespace of the payload (if any)","Семантическая информация о типе данных в узле, обычно определяемая пространством имён нагрузки (если таковое имеется)"}.
 {"The sender of the last received message","Отправитель последнего полученного сообщения"}.
 {"The stanza MUST contain only one <active/> element, one <default/> element, or one <list/> element","Строфа может содержать только один элемент <active/>, один элемент <default/> или один элемент <list/>"}.
 {"The subscription identifier associated with the subscription request","Идентификатор подписки, связанный с запросом на подписку"}.
+{"The token provided is either invalid or expired.","Предоставленный токен либо недействителен, либо срок его действия истек."}.
 {"The URL of an XSL transformation which can be applied to payloads in order to generate an appropriate message body element.","URL XSL-преобразования, которое можно применить к полезным данным для создания соответствующего элемента тела сообщения."}.
 {"The URL of an XSL transformation which can be applied to the payload format in order to generate a valid Data Forms result that the client could display using a generic Data Forms rendering engine","URL-адрес XSL-преобразования, которое можно применить к формату текста для генерации правильные формы данных, которые клиент может отобразить с помощью универсального механизма отображения Форм данных"}.
 {"There was an error changing the password: ","Ошибка при изменении пароля: "}.
 {"There was an error creating the account: ","Ошибка при создании учётной записи: "}.
 {"There was an error deleting the account: ","Ошибка при удалении учётной записи: "}.
-{"This is case insensitive: macbeth is the same that MacBeth and Macbeth.","Регистр не имеет значения: \"маша\" и \"МАША\" будет считаться одним и тем же именем."}.
+{"This button works only if you have the app installed already!","Эта кнопка работает только в том случае, если у вас уже установлено приложение!"}.
+{"This form allows you to create an invite that you can send to someone else, so they can create a new account at this service. Be aware that you need to have the <strong>necessary rights</strong> to do so, otherwise this command will fail.","С помощью этой формы вы можете создать приглашение, которое можно отправить другому пользователю, чтобы он смог зарегистрировать новую учетную запись в этом сервисе. Обратите внимание: для этого у вас должны быть <strong>необходимые права</strong>, иначе выполнение этой команды завершится сбоем."}.
+{"This is an invite from <strong>{{ inviter }}</strong> to connect and chat on the XMPP network. If you already have an XMPP client installed just press the button below!","Это приглашение от <strong>{{ inviter }}</strong> подключиться и пообщаться в сети XMPP. Если у вас уже установлен клиент XMPP, просто нажмите кнопку ниже!"}.
+{"This is case insensitive: macbeth is the same that MacBeth and Macbeth.","Здесь не учитывается регистр: «маша», «МаШа» и «Маша» — это одно и то же."}.
 {"This page allows to register an XMPP account in this XMPP server. Your JID (Jabber ID) will be of the form: username@server. Please read carefully the instructions to fill correctly the fields.","Здесь вы можете завести учётную запись XMPP на этом сервере. Ваш адрес JID (Jabber-идентификатор) будет в виде: \"пользователь@сервер\". Пожалуйста, внимательно читайте инструкции для правильного заполнения полей."}.
 {"This page allows to unregister an XMPP account in this XMPP server.","Здесь вы можете удалить учётную запись XMPP с этого сервера."}.
 {"This room is not anonymous","Эта комната не анонимная"}.
@@ -525,7 +663,10 @@
 {"Thursday","Четверг"}.
 {"Time delay","По истечение"}.
 {"Timed out waiting for stream resumption","Истекло время ожидания возобновления потока"}.
+{"To continue chatting, you need to enter your new account credentials into your chosen XMPP software.","Чтобы продолжить общение, вам необходимо ввести данные для входа в новую учетную запись в выбранной вами программе XMPP."}.
+{"To get started, you need to install an app for your platform:","Для начала вам нужно установить приложение для вашей платформы:"}.
 {"To register, visit ~s","Для регистрации посетите ~s"}.
+{"To start chatting, you need to enter your new account credentials into your chosen XMPP software.","Чтобы начать общаться, вам необходимо ввести учетные данные вашей новой учетной записи в выбранной вами программе XMPP."}.
 {"To ~ts","Ко ~s"}.
 {"Token TTL","Токен TTL"}.
 {"Too many active bytestreams","Слишком много активных потоков данных"}.
@@ -548,7 +689,7 @@
 {"Unexpected error condition: ~p","Неожиданная ошибка: ~p"}.
 {"Uninstall","Удалить"}.
 {"Unregister an XMPP account","Удалить учётную запись XMPP"}.
-{"Unregister","Удалить"}.
+{"Unregister","Отменить регистрацию"}.
 {"Unsupported <index/> element","Элемент <index/> не поддерживается"}.
 {"Unsupported version","Неподдерживаемая версия"}.
 {"Update message of the day (don't send)","Обновить сообщение дня (не рассылать)"}.
@@ -558,15 +699,22 @@
 {"Updating the vCard is not supported by the vCard storage backend","Обновление vCard не поддерживается сервером"}.
 {"Upgrade","Обновить"}.
 {"URL for Archived Discussion Logs","URL для архивных журналов обсуждений"}.
+{"Use a <em>QR code</em> scanner on your mobile device to scan the code below:","Воспользуйтесь сканером QR-кодов <em>QR code</em> на своём мобильном устройстве, чтобы отсканировать приведённый ниже код:"}.
 {"User already exists","Пользователь уже существует"}.
+{"User is not allowed to create invites","Пользователю запрещено создавать приглашения"}.
 {"User JID","JID пользователя"}.
-{"User (jid)","Пользователь (XMPP адрес)"}.
+{"User (jid)","Пользователь (jid)"}.
 {"User Management","Управление пользователями"}.
 {"User not allowed to perform an IQ set on another user's vCard.","Пользователю запрещено изменять vCard другого пользователя."}.
 {"User removed","Пользователь удалён"}.
 {"User session not found","Сессия пользователя не найдена"}.
 {"User session terminated","Сессия пользователя завершена"}.
 {"User ~ts","Пользователь ~ts"}.
+{"Username contains invalid characters","Имя пользователя содержит недопустимые символы"}.
+{"Username exists already","Такое имя пользователя уже существует"}.
+{"Username invalid","Неверное имя пользователя"}.
+{"Username is reserved","Имя пользователя уже занято"}.
+{"Username","Имя пользователя"}.
 {"Username:","Имя пользователя:"}.
 {"Users are not allowed to register accounts so quickly","Пользователи не могут регистрировать учётные записи так быстро"}.
 {"Users Last Activity","Статистика последнего подключения пользователей"}.
@@ -587,6 +735,7 @@
 {"Voice request","Запрос на право голоса"}.
 {"Web client which allows to join the room anonymously","Веб-клиент, позволяющий анонимно присоединиться к комнате"}.
 {"Wednesday","Среда"}.
+{"Welcome to {{ site_name }}","Добро пожаловать на {{ site_name }}"}.
 {"When a new subscription is processed and whenever a subscriber comes online","При обработке новой подписки и при каждом появлении подписчика в сети"}.
 {"When a new subscription is processed","При обработке новой подписки"}.
 {"When to send the last published item","Когда посылать последний опубликованный элемент"}.
@@ -603,6 +752,7 @@
 {"Wrong parameters in the web formulary","Недопустимые параметры веб-формы"}.
 {"Wrong xmlns","Неправильный xmlns"}.
 {"XMPP Account Registration","Регистрация учётной записи XMPP"}.
+{"XMPP client for Haiku","XMPP-клиент для Haiku"}.
 {"XMPP Domains","Домены XMPP"}.
 {"XMPP Show Value of Away","XMPP: Отображение значения «Отошёл»"}.
 {"XMPP Show Value of Chat","XMPP: Отображение значения «Хочу пообщаться»"}.
@@ -612,8 +762,20 @@
 {"You are being removed from the room because of a system shutdown","Вы покинули комнату из-за останова системы"}.
 {"You are not allowed to send private messages","Вам запрещено посылать личные сообщения"}.
 {"You are not joined to the channel","Вы не присоединены к каналу"}.
+{"You can connect to {{ site_name }} using any XMPP-compatible software. If your preferred software is not listed above, you may still <a href=\"{{ registration_url }}\" tabindex='{{ tabidx }}'>register an account manually</a>.","Вы можете подключиться к {{ site_name }} с помощью любого программного обеспечения, совместимого с XMPP. Если вашего предпочтительного программного обеспечения нет в списке выше, вы всё равно можете <a href=\"{{ registration_url }}\" tabindex='{{ tabidx }}'>зарегистрировать учётную запись вручную</a>."}.
 {"You can later change your password using an XMPP client.","Позже вы сможете изменить пароль через XMPP-клиент."}.
+{"You can now set up {{ app_name }} and connect it to your new account.","Теперь вы можете настроить {{ app_name }} и подключить его к своей новой учетной записи."}.
+{"You can start chatting right away with {{ app_name }}. Let's get started!","Вы можете сразу же начать общаться с {{ app_name }}. Давайте начнём!"}.
+{"You can suggest a username for the account to be created with this invite.","Вы можете предложить имя пользователя для учетной записи, которая будет создана по этому приглашению."}.
+{"You can transfer this invite to a mobile device by scanning the QR code below with its camera.","Вы можете перенести это приглашение на мобильное устройство, отсканировав приведенный ниже QR-код с помощью камеры устройства."}.
+{"You can transfer this invite to your mobile device by scanning a code with your camera.","Вы можете перенести это приглашение на своё мобильное устройство, отсканировав код с помощью камеры."}.
 {"You have been banned from this room","Вам запрещено входить в эту конференцию"}.
+{"You have been invited to chat on {{ site_name }}, part of the XMPP secure and decentralized messaging network.","Вы получили приглашение присоединиться к чату на сайте {{ site_name }}, входящем в безопасную и децентрализованную сеть обмена сообщениями XMPP."}.
+{"You have been invited to chat on <strong>{{ site_name }}</strong>, part of the XMPP secure and decentralized messaging network.","Вы получили приглашение присоединиться к чату на <strong>{{ site_name }}</strong>, который является частью безопасной и децентрализованной сети обмена сообщениями XMPP."}.
+{"You have been invited to chat with <strong>{{ inviter }}</strong> on {{ site_name }}, part of the XMPP secure and decentralized messaging network.","Вы получили приглашение на чат с <strong>{{ inviter }}</strong> на сайте {{ site_name }}, входящем в безопасную и децентрализованную сеть обмена сообщениями XMPP."}.
+{"You have been invited to chat with <strong>{{ inviter }}</strong> on <strong>{{ site_name }}</strong>, part of the XMPP secure and decentralized messaging network.","Вас пригласили в чат с <strong>{{ inviter }}</strong> на сайте <strong>{{ site_name }}</strong>, входящем в безопасную и децентрализованную сеть обмена сообщениями XMPP."}.
+{"You have changed your password on <strong>{{ site_name }}</strong>.","Вы изменили свой пароль на сайте <strong>{{ site_name }}</strong>."}.
+{"You have created an account on <strong>{{ site_name }}</strong>.","Вы создали учётную запись на сайте <strong>{{ site_name }}</strong>."}.
 {"You have joined too many conferences","Вы присоединены к слишком большому количеству конференций"}.
 {"You must fill in field \"Nickname\" in the form","Вы должны заполнить поле \"Псевдоним\" в форме"}.
 {"You need a client that supports x:data and CAPTCHA to register","Чтобы зарегистрироваться, требуется x:data-совместимый клиент"}.
@@ -621,6 +783,8 @@
 {"You need an x:data capable client to search","Чтобы воспользоваться поиском, требуется x:data-совместимый клиент"}.
 {"Your active privacy list has denied the routing of this stanza.","Маршрутизация этой строфы запрещена вашим активным списком приватности."}.
 {"Your contact offline message queue is full. The message has been discarded.","Очередь недоставленных сообщений Вашего адресата переполнена. Сообщение не было сохранено."}.
+{"Your Invite-Link:","Ваша ссылка для приглашения:"}.
+{"Your password is stored encrypted on the server and will not be accessible after you close this page. Keep it safe and never share it with anyone.","Ваш пароль хранится в зашифрованном виде на сервере и станет недоступен после того, как вы закроете эту страницу. Храните его в надежном месте и никому его не сообщайте."}.
 {"Your subscription request and/or messages to ~s have been blocked. To unblock your subscription request, visit ~s","Ваши запросы на добавление в контакт-лист, а также сообщения к ~s блокируются. Для снятия блокировки перейдите по ссылке ~s"}.
 {"Your XMPP account was successfully registered.","Ваша учётная запись XMPP была успешно добавлена."}.
 {"Your XMPP account was successfully unregistered.","Ваша учётная запись XMPP была успешно удалена."}.
