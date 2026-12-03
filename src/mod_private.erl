@@ -384,14 +384,21 @@ publish_pep_native_bookmarks(JID, Data) ->
 				fun(#bookmark_conference{jid = BookmarkJID} = Bookmark, {Map2, Ret2}) ->
 				    PB = storage_bookmark_to_xmpp_bookmark(Bookmark),
 				    case maps:take(jid:tolower(BookmarkJID), Map2) of
-					{StoredBookmark, Map3} when StoredBookmark == PB ->
-					    {Map3, Ret2};
-					{_, Map4} ->
-					    {Map4,
-					     err_ret(Ret2, mod_pubsub:publish_item(
-						 LBJID, LServer, ?NS_PEP_BOOKMARKS, JID,
-						 jid:encode(BookmarkJID), [xmpp:encode(PB)], [], all))};
-					_ ->
+					{#pep_bookmarks_conference{extensions = Extensions} = StoredBookmark, Map3} ->
+					    %% Private XML Storage has no <extensions/>: compare
+					    %% without them, and keep the stored ones (XEP-0402
+					    %% requires preserving them) when publishing a change.
+					    case StoredBookmark#pep_bookmarks_conference{extensions = undefined} == PB of
+						true ->
+						    {Map3, Ret2};
+						false ->
+						    PB2 = PB#pep_bookmarks_conference{extensions = Extensions},
+						    {Map3,
+						     err_ret(Ret2, mod_pubsub:publish_item(
+							 LBJID, LServer, ?NS_PEP_BOOKMARKS, JID,
+							 jid:encode(BookmarkJID), [xmpp:encode(PB2)], [], all))}
+					    end;
+					error ->
 					    {Map2,
 					     err_ret(Ret2, mod_pubsub:publish_item(
 						 LBJID, LServer, ?NS_PEP_BOOKMARKS, JID,
@@ -524,8 +531,7 @@ storage_bookmark_to_xmpp_bookmark(#bookmark_conference{name = Name, autojoin = A
 pubsub_item_to_map(#pubsub_item{itemid = {Id, _}, payload = [#xmlel{} = B | _]}, Map) ->
     try {xmpp:decode(B), jid:decode(Id)} of
 	{#pep_bookmarks_conference{} = B1, #jid{} = Jid} ->
-	    B2 = B1#pep_bookmarks_conference{extensions = undefined},
-	    maps:put(jid:tolower(Jid), B2, Map);
+	    maps:put(jid:tolower(Jid), B1, Map);
 	{_, _} ->
 	    Map
     catch
