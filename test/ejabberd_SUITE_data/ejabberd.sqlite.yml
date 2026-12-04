@@ -35,7 +35,10 @@ define_macro:
       mod_pubsub:
         db_type: sql
         access_createnode: pubsub_createnode
-        ignore_pep_from_offline: true
+        # Not related to SQLite: set to false here only so that
+        # pubsub_tests:pep_last_item_from_offline_* also covers this
+        # value; the other backends keep the default (true).
+        ignore_pep_from_offline: false
         last_item_cache: false
         plugins:
           - "flat"

@@ -30,6 +30,7 @@
 		recv_message/1, my_jid/1, send/2, recv_presence/1, recv/1]).
 
 -include("suite.hrl").
+-include("mod_roster.hrl").
 -include_lib("stdlib/include/assert.hrl").
 
 %%%===================================================================
@@ -233,7 +234,10 @@ master_slave_cases() ->
      [master_slave_test(publish),
       master_slave_test(subscriptions),
       master_slave_test(affiliations),
-      master_slave_test(authorize)]}.
+      master_slave_test(authorize),
+      master_slave_test(pep_last_item_on_login),
+      master_slave_test(pep_last_item_from_offline),
+      master_slave_test(pep_last_item_blocked)]}.
 
 publish_master(Config) ->
     Node = create_node(Config, <<>>),
@@ -519,11 +523,288 @@ authorize_slave(Config) ->
     wait_for_master(Config),
     disconnect(Config).
 
+%% The master is online and has a PEP item. When the slave (a mutual
+%% roster contact whose client advertises Node+notify) sends its initial
+%% presence, it must receive the master's last PEP item.
+%%
+%% On initial presence, ejabberd routes the presence probes to all the
+%% contacts first, then the presence. With a big roster, the master's
+%% session processes the slave's probe well before receiving the slave's
+%% presence (with its caps), so a last item sent on probe can't be
+%% matched against the slave's caps.
+pep_last_item_on_login_master(Config) ->
+    MyJID = my_jid(Config),
+    MyBareJID = jid:remove_resource(MyJID),
+    suite:set_roster(Config, both, []),
+    #presence{from = MyJID, type = available} =
+	send_recv(Config, #presence{}),
+    Node = <<"p1:tmp:pep:", (p1_rand:get_string())/binary>>,
+    ItemID = p1_rand:get_string(),
+    Item = #ps_item{id = ItemID,
+		    sub_els = [xmpp:encode(#presence{id = ItemID})]},
+    #iq{type = result} =
+	send_recv(Config,
+		  #iq{type = set, to = MyBareJID,
+		      sub_els = [#pubsub{publish = #ps_publish{
+						      node = Node,
+						      items = [Item]}}]}),
+    put_event(Config, {Node, ItemID}),
+    %% Wait for the slave to finish
+    done = get_event(Config),
+    #iq{type = result} =
+	send_recv(Config,
+		  #iq{type = set, to = MyBareJID,
+		      sub_els = [#pubsub_owner{delete = {Node, <<>>}}]}),
+    suite:del_roster(Config),
+    drain(),
+    disconnect(Config).
+
+pep_last_item_on_login_slave(Config) ->
+    MyJID = my_jid(Config),
+    {U, S, _} = jid:tolower(MyJID),
+    Server = ?config(server, Config),
+    suite:set_roster(Config, both, []),
+    %% Fill the roster with contacts, to delay the presence broadcast
+    %% after the probes
+    Fakes = [jid:make(<<"pep-fake-", (integer_to_binary(I))/binary>>, S)
+	     || I <- lists:seq(1, 500)],
+    lists:foreach(
+      fun(J) ->
+	      LJ = jid:tolower(J),
+	      {atomic, _} = mod_roster:set_roster(
+			      #roster{usj = {U, S, LJ}, us = {U, S}, jid = LJ,
+				      subscription = both, groups = []})
+      end, Fakes),
+    {Node, ItemID} = get_event(Config),
+    Feature = <<Node/binary, "+notify">>,
+    %% First presence: let the server learn our caps
+    {Caps, Info, DiscoNode} = make_caps(Feature),
+    send(Config, #presence{sub_els = [Caps]}),
+    #iq{type = get, sub_els = [#disco_info{node = DiscoNode}]} = IQ =
+	recv_iq(),
+    send(Config, #iq{type = result, id = IQ#iq.id,
+		     to = IQ#iq.from, sub_els = [Info]}),
+    [Feature] =
+	lists:foldl(
+	  fun(Time, []) ->
+		  timer:sleep(Time),
+		  mod_caps:get_features(Server, Caps);
+	     (_, Acc) ->
+		  Acc
+	  end, [], [0, 100, 200, 2000, 5000]),
+    %% Go offline, so the next available presence is an initial one
+    send(Config, #presence{type = unavailable}),
+    timer:sleep(500),
+    drain(),
+    %% Initial presence: we must get the master's last item
+    send(Config, #presence{sub_els = [Caps]}),
+    Received = wait_pep_item(Node, 30000),
+    send(Config, #presence{type = unavailable}),
+    lists:foreach(
+      fun(J) -> {atomic, _} = mod_roster:del_roster(U, S, jid:tolower(J)) end,
+      Fakes),
+    suite:del_roster(Config),
+    timer:sleep(500),
+    drain(),
+    put_event(Config, done),
+    disconnect(Config),
+    ?assertEqual({ok, ItemID}, Received).
+
+%% The slave publishes a PEP item and goes offline. The master (a mutual
+%% roster contact whose client advertises Node+notify) goes online, then
+%% the slave goes online again. The master must get the slave's last
+%% item only if ignore_pep_from_offline is false.
+pep_last_item_from_offline_master(Config) ->
+    Server = ?config(server, Config),
+    suite:set_roster(Config, both, []),
+    {Node, ItemID} = get_event(Config),
+    Feature = <<Node/binary, "+notify">>,
+    {Caps, Info, DiscoNode} = make_caps(Feature),
+    send(Config, #presence{sub_els = [Caps]}),
+    #iq{type = get, sub_els = [#disco_info{node = DiscoNode}]} = IQ =
+	recv_iq(),
+    send(Config, #iq{type = result, id = IQ#iq.id,
+		     to = IQ#iq.from, sub_els = [Info]}),
+    [Feature] =
+	lists:foldl(
+	  fun(Time, []) ->
+		  timer:sleep(Time),
+		  mod_caps:get_features(Server, Caps);
+	     (_, Acc) ->
+		  Acc
+	  end, [], [0, 100, 200, 2000, 5000]),
+    %% The slave is offline: we can't get its last item yet
+    ?assertEqual(timeout, wait_pep_item(Node, 500)),
+    put_event(Config, ready),
+    Received = wait_pep_item(Node, 3000),
+    put_event(Config, done),
+    suite:del_roster(Config),
+    drain(),
+    disconnect(Config),
+    Expected = case gen_mod:get_module_opt(Server, mod_pubsub,
+					   ignore_pep_from_offline) of
+		   true -> timeout;
+		   false -> {ok, ItemID}
+	       end,
+    ?assertEqual(Expected, Received).
+
+pep_last_item_from_offline_slave(Config) ->
+    MyJID = my_jid(Config),
+    MyBareJID = jid:remove_resource(MyJID),
+    suite:set_roster(Config, both, []),
+    #presence{from = MyJID, type = available} =
+	send_recv(Config, #presence{}),
+    Node = <<"p1:tmp:pep:", (p1_rand:get_string())/binary>>,
+    ItemID = p1_rand:get_string(),
+    Item = #ps_item{id = ItemID,
+		    sub_els = [xmpp:encode(#presence{id = ItemID})]},
+    #iq{type = result} =
+	send_recv(Config,
+		  #iq{type = set, to = MyBareJID,
+		      sub_els = [#pubsub{publish = #ps_publish{
+						      node = Node,
+						      items = [Item]}}]}),
+    send(Config, #presence{type = unavailable}),
+    timer:sleep(500),
+    drain(),
+    put_event(Config, {Node, ItemID}),
+    ready = get_event(Config),
+    %% Initial presence: the master's reply to our probe has a delay
+    send(Config, #presence{}),
+    done = get_event(Config),
+    #iq{type = result} =
+	send_recv(Config,
+		  #iq{type = set, to = MyBareJID,
+		      sub_els = [#pubsub_owner{delete = {Node, <<>>}}]}),
+    send(Config, #presence{type = unavailable}),
+    suite:del_roster(Config),
+    timer:sleep(500),
+    drain(),
+    disconnect(Config).
+
+%% Same as pep_last_item_on_login, but the master blocks the slave:
+%% the slave must not get the master's last item.
+pep_last_item_blocked_master(Config) ->
+    MyJID = my_jid(Config),
+    MyBareJID = jid:remove_resource(MyJID),
+    PeerBareJID = jid:remove_resource(?config(peer, Config)),
+    suite:set_roster(Config, both, []),
+    #presence{from = MyJID, type = available} =
+	send_recv(Config, #presence{}),
+    Node = <<"p1:tmp:pep:", (p1_rand:get_string())/binary>>,
+    ItemID = p1_rand:get_string(),
+    Item = #ps_item{id = ItemID,
+		    sub_els = [xmpp:encode(#presence{id = ItemID})]},
+    #iq{type = result} =
+	send_recv(Config,
+		  #iq{type = set, to = MyBareJID,
+		      sub_els = [#pubsub{publish = #ps_publish{
+						      node = Node,
+						      items = [Item]}}]}),
+    BlockItem = #block_item{jid = PeerBareJID},
+    #iq{type = result} =
+	send_recv(Config, #iq{type = set,
+			      sub_els = [#block{items = [BlockItem]}]}),
+    put_event(Config, {Node, ItemID}),
+    done = get_event(Config),
+    #iq{type = result} =
+	send_recv(Config, #iq{type = set,
+			      sub_els = [#unblock{items = [BlockItem]}]}),
+    #iq{type = result} =
+	send_recv(Config,
+		  #iq{type = set, to = MyBareJID,
+		      sub_els = [#pubsub_owner{delete = {Node, <<>>}}]}),
+    suite:del_roster(Config),
+    drain(),
+    disconnect(Config).
+
+pep_last_item_blocked_slave(Config) ->
+    Server = ?config(server, Config),
+    suite:set_roster(Config, both, []),
+    {Node, _ItemID} = get_event(Config),
+    Feature = <<Node/binary, "+notify">>,
+    %% First presence: let the server learn our caps
+    {Caps, Info, DiscoNode} = make_caps(Feature),
+    send(Config, #presence{sub_els = [Caps]}),
+    #iq{type = get, sub_els = [#disco_info{node = DiscoNode}]} = IQ =
+	recv_iq(),
+    send(Config, #iq{type = result, id = IQ#iq.id,
+		     to = IQ#iq.from, sub_els = [Info]}),
+    [Feature] =
+	lists:foldl(
+	  fun(Time, []) ->
+		  timer:sleep(Time),
+		  mod_caps:get_features(Server, Caps);
+	     (_, Acc) ->
+		  Acc
+	  end, [], [0, 100, 200, 2000, 5000]),
+    send(Config, #presence{type = unavailable}),
+    timer:sleep(500),
+    drain(),
+    %% Initial presence: we must not get the master's last item
+    send(Config, #presence{sub_els = [Caps]}),
+    Received = wait_pep_item(Node, 2000),
+    send(Config, #presence{type = unavailable}),
+    suite:del_roster(Config),
+    timer:sleep(500),
+    drain(),
+    put_event(Config, done),
+    disconnect(Config),
+    ?assertEqual(timeout, Received).
+
 %%%===================================================================
 %%% Internal functions
 %%%===================================================================
 single_test(T) ->
     list_to_atom("pubsub_" ++ atom_to_list(T)).
+
+make_caps(Feature) ->
+    Ver = crypto:hash(sha, ["client", $/, "bot", $/, "en", $/,
+			    "ejabberd_ct", $<, Feature, $<]),
+    B64Ver = base64:encode(Ver),
+    DiscoNode = <<(?EJABBERD_CT_URI)/binary, $#, B64Ver/binary>>,
+    Info = #disco_info{identities =
+			   [#identity{category = <<"client">>,
+				      type = <<"bot">>,
+				      lang = <<"en">>,
+				      name = <<"ejabberd_ct">>}],
+		       node = DiscoNode, features = [Feature]},
+    Caps = #caps{hash = <<"sha-1">>, node = ?EJABBERD_CT_URI,
+		 version = B64Ver},
+    {Caps, Info, DiscoNode}.
+
+recv_iq() ->
+    receive #iq{type = get} = IQ -> IQ
+    after 10000 -> ct:fail(no_caps_disco_request)
+    end.
+
+wait_pep_item(Node, Timeout) ->
+    receive
+	#message{sub_els = SubEls} ->
+	    case [ID || #ps_event{items = #ps_items{
+						node = N,
+						items = [#ps_item{id = ID}]}}
+			    <- SubEls, N == Node] of
+		[ID] -> {ok, ID};
+		[] -> wait_pep_item(Node, Timeout)
+	    end;
+	#presence{} ->
+	    wait_pep_item(Node, Timeout);
+	#iq{} ->
+	    wait_pep_item(Node, Timeout)
+    after Timeout ->
+	    timeout
+    end.
+
+%% Drop the remaining presences, messages and IQ pushes
+drain() ->
+    receive
+	#presence{} -> drain();
+	#message{} -> drain();
+	#iq{} -> drain()
+    after 200 ->
+	    ok
+    end.
 
 master_slave_test(T) ->
     {list_to_atom("pubsub_" ++ atom_to_list(T)), [parallel],
