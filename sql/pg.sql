@@ -492,3 +492,13 @@ CREATE TABLE invite_token (
 );
 CREATE INDEX i_invite_token_username ON invite_token USING btree (username);
 CREATE INDEX i_invite_token_invitee ON invite_token USING btree (invitee);
+
+CREATE TABLE auth_fast_tokens (
+    username text NOT NULL,
+    ua text NOT NULL,
+    "type" character(1) NOT NULL,
+    token text NOT NULL,
+    created_at timestamp NOT NULL DEFAULT now(),
+    expires timestamp NOT NULL,
+    PRIMARY KEY (username, ua, "type")
+);

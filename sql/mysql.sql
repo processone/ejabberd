@@ -488,3 +488,13 @@ CREATE TABLE invite_token (
 
 CREATE INDEX i_invite_token_username USING BTREE ON invite_token(username(191));
 CREATE INDEX i_invite_token_invitee USING BTREE ON invite_token(invitee(191));
+
+CREATE TABLE auth_fast_tokens (
+    username text NOT NULL,
+    ua text NOT NULL,
+    type character(1) NOT NULL,
+    token text NOT NULL,
+    created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires timestamp NOT NULL,
+    PRIMARY KEY (username(191), ua(191), type)
+) ENGINE=InnoDB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
