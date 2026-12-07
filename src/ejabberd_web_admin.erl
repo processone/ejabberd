@@ -1013,7 +1013,10 @@ webadmin_host_last_activity(Host, Query, Lang) ->
 user_info(User, Server, #request{q = Query, lang = Lang} = R) ->
     LServer = jid:nameprep(Server),
     US = {jid:nodeprep(User), LServer},
-    Res = user_parse_query(User, Server, Query),
+    Res = case proplists:get_value(csrf_passed, R#request.opts) of
+              true -> user_parse_query(User, Server, Query);
+              _ -> nothing
+          end,
     UserItems = ejabberd_hooks:run_fold(webadmin_user,
 					LServer, [], [User, Server, R]),
     Lasts = case gen_mod:is_loaded(Server, mod_last) of
