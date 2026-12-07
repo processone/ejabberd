@@ -64,7 +64,6 @@
 	 webadmin_menu_hostuser/4,
 	 webadmin_page_hostuser/4,
 	 webadmin_user/4,
-	 webadmin_user_parse_query/5,
 	 c2s_handle_bind2_inline/1]).
 
 -export([mod_opt_type/1, mod_options/1, mod_doc/0, depends/2]).
@@ -140,7 +139,6 @@ start(Host, Opts) ->
           {hook, webadmin_menu_hostuser, webadmin_menu_hostuser, 50},
           {hook, webadmin_page_hostuser, webadmin_page_hostuser, 50},
           {hook, webadmin_user, webadmin_user, 50},
-          {hook, webadmin_user_parse_query,  webadmin_user_parse_query, 50},
           {iq_handler, ejabberd_sm, ?NS_FLEX_OFFLINE, handle_offline_query}]}.
 
 stop(_Host) ->
@@ -1023,22 +1021,6 @@ delete_all_msgs(User, Server) ->
     Ret = Mod:remove_all_messages(LUser, LServer),
     flush_cache(Mod, LUser, LServer),
     Ret.
-
-webadmin_user_parse_query(_, <<"removealloffline">>,
-			  User, Server, _Query) ->
-    case delete_all_msgs(User, Server) of
-	{atomic, ok} ->
-	    ?INFO_MSG("Removed all offline messages for ~ts@~ts",
-		      [User, Server]),
-	    {stop, ok};
-	Err ->
-	    ?ERROR_MSG("Failed to remove offline messages: ~p",
-		       [Err]),
-	    {stop, error}
-    end;
-webadmin_user_parse_query(Acc, _Action, _User, _Server,
-			  _Query) ->
-    Acc.
 
 %% Returns as integer the number of offline messages for a given user
 -spec count_offline_messages(binary(), binary()) -> non_neg_integer().
