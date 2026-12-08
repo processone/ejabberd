@@ -49,7 +49,7 @@ single_cases() ->
       single_test(adduser),
       single_test(changepassword),
       single_test(removeuser),
-      single_test(removealloffline_csrf),
+      single_test(user_parse_query_csrf),
       single_test(invites),
       single_test(register_web)]}.
 
@@ -130,39 +130,31 @@ removeuser(Config) ->
 %% A request authenticated only with HTTP Basic, without the CSRF cookie
 %% and token (as a cross-site request would be), must not run the
 %% removealloffline action of the user page.
-removealloffline_csrf(Config) ->
+user_parse_query_csrf(Config) ->
     Server = ?config(server, Config),
-    User = <<"webadmin-offline-", (?config(user, Config))/binary>>,
+    User = <<"webadmin-csrf-", (?config(user, Config))/binary>>,
     _ = ejabberd_auth:try_register(User, Server, ?config(password, Config)),
-    mod_offline:remove_user(User, Server),
-    To = jid:make(User, Server),
-    From = jid:make(<<"admin">>, Server),
-    ok = mod_offline:store_offline_msg(
-           #offline_msg{us = {User, Server},
-                        timestamp = erlang:timestamp(),
-                        expire = never,
-                        from = From,
-                        to = To,
-                        packet = #message{from = From, to = To, type = chat,
-                                          body = [#text{data = <<"hi">>}]}}),
-    ?match(1, mod_offline:count_offline_messages(User, Server)),
     URL = "server/" ++ binary_to_list(Server)
         ++ "/user/" ++ binary_to_list(mue(User)) ++ "/",
+    LogInitial = ejabberd_logger:get(),
+    commands_tests:setup(Config),
+    ejabberd_logger:set(info),
+    gen_mod:start_module(Server, mod_example, #{}, 25),
     %% Cross-site GET, e.g. from an <img> tag
     ?match({ok, {{"HTTP/1.1", 200, _}, _, _}},
-           httpc:request(get, {page(Config, URL ++ "?removealloffline=1"),
+           httpc:request(get, {page(Config, URL ++ "?changeloglevelwarning=1"),
                                [basic_auth_header(Config)]}, [],
                          [{body_format, binary}])),
-    ?match(1, mod_offline:count_offline_messages(User, Server)),
     %% Cross-site POST, e.g. from an auto-submitted form
     ?match({ok, {{"HTTP/1.1", 200, _}, _, _}},
            httpc:request(post, {page(Config, URL),
                                 [basic_auth_header(Config)],
                                 "application/x-www-form-urlencoded",
-                                <<"removealloffline=1">>}, [],
+                                <<"changeloglevelwarning=1">>}, [],
                          [{body_format, binary}])),
-    ?match(1, mod_offline:count_offline_messages(User, Server)),
-    mod_offline:remove_user(User, Server),
+    ?match(info, ejabberd_logger:get()),
+    ejabberd_logger:set(LogInitial),
+    commands_tests:clean(Config),
     ejabberd_auth:remove_user(User, Server).
 
 invites(Config) ->

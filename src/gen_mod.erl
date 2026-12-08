@@ -38,6 +38,10 @@
 	 db_mod/2, ram_db_mod/2, depend_on/2, get_module_proc/2]).
 -export([validate/2]).
 
+-ifdef(TEST).
+-export([start_module/4]).
+-endif.
+
 %% Deprecated functions
 %% update_module/3 is used by test suite ONLY
 -export([update_module/3]).
