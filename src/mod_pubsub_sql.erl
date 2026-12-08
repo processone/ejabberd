@@ -131,7 +131,8 @@ deserialize_start(Host) ->
     Service = mod_pubsub_opt:host(Host),
     Pattern = <<"%@", (ejabberd_sql:escape_like_arg(Host))/binary>>,
     ejabberd_sql:sql_query(Host, ?SQL("DELETE FROM pubsub_node where host=%(Host)s or "
-        "host=%(Service)s or host like %(Pattern)s %ESCAPE")).
+        "host=%(Service)s or host like %(Pattern)s %ESCAPE")),
+    ok.
 
 -spec deserialize(binary(), [term()]) -> ok | {error, iolist()}.
 deserialize(Host, Data) ->

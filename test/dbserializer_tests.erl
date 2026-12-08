@@ -28,6 +28,7 @@
 -include("suite.hrl").
 -include_lib("xmpp/include/scram.hrl").
 -include_lib("eunit/include/eunit.hrl").
+-include("pubsub.hrl").
 
 %%%===================================================================
 %%% API
@@ -36,6 +37,7 @@ single_cases() ->
     {dbserializer_single, [sequence],
      [single_test(auth),
       single_test(roster),
+      single_test(pubsub),
       single_test(muc)]}.
 
 single_test(T) ->
@@ -111,6 +113,27 @@ muc_clean(Config) ->
     mod_muc_admin:destroy_room(<<"test">>, MucHost),
     mod_muc_admin:destroy_room(<<"test2">>, MucHost),
     mod_muc_admin:muc_unregister_nick(<<"bob@server">>, MucHost),
+    export_import(Config, gen_mod:db_mod(Host, mod_muc)),
+    ok.
+
+pubsub(Config) ->
+    Host = ?config(server, Config),
+    PubHost = <<"pubsub.", Host/binary>>,
+    Node = <<"node-a">>,
+    Owner = jid:make(<<"bob">>, Host),
+    mod_pubsub:create_node(PubHost, Host, Node, Owner, <<"flat">>, all, [{title, <<"node-a-title">>}]),
+    export_import(Config, gen_mod:db_mod(Host, mod_pubsub)),
+    Opts = ?match(#pubsub_node{options = Options}, mod_pubsub:tree_action(PubHost, get_node, [PubHost, Node]), Options),
+    ?match({_, <<"node-a-title">>}, lists:keyfind(title, 1, Opts)),
+    ?match({_, open}, lists:keyfind(access_model, 1, Opts)),
+    Config.
+
+pubsub_clean(Config) ->
+    Host = ?config(server, Config),
+    PubHost = <<"pubsub.", Host/binary>>,
+    Node = <<"node-a">>,
+    Owner = jid:make(<<"bob">>, Host),
+    mod_pubsub:delete_node(PubHost, Node, Owner),
     ok.
 
 
