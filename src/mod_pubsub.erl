@@ -639,7 +639,7 @@ c2s_presence_in(#{lserver := LServer} = C2SState,
 		    ok;
 		Old ->
 		    IsProbeReply = Old == error andalso
-			xmpp:has_subtag(Pres, #delay{}),
+			xmpp:has_subtag(Pres, #delay{stamp = {0,0,0}}),
 		    case IsProbeReply andalso
 			config(LServer, ignore_pep_from_offline, true) of
 			true ->
