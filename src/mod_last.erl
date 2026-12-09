@@ -34,6 +34,7 @@
 -export([start/2, stop/1, reload/3, process_local_iq/1, export/1,
 	 process_sm_iq/1, on_presence_update/4, import_info/0,
 	 import/5, import_start/2, store_last_info/4, get_last_info/2,
+	 check_user_exists/3,
 	 remove_user/2, mod_opt_type/1, mod_options/1, mod_doc/0,
 	 register_user/2, depends/2, privacy_check_packet/4]).
 
@@ -64,10 +65,19 @@ start(Host, Opts) ->
     init_cache(Mod, Host, Opts),
     {ok, [{iq_handler, ejabberd_local, ?NS_LAST, process_local_iq},
           {iq_handler, ejabberd_sm, ?NS_LAST, process_sm_iq},
+          {hook, check_user_exists, check_user_exists, 30},
           {hook, privacy_check_packet, privacy_check_packet, 30},
           {hook, register_user, register_user, 50},
           {hook, remove_user, remove_user, 50},
           {hook, unset_presence_hook, on_presence_update, 50}]}.
+
+check_user_exists(Acc, User, Host) ->
+    case get_last_info(User, Host) of
+        {ok, _, _} ->
+            true;
+        not_found ->
+            Acc
+    end.
 
 stop(_Host) ->
     ok.

@@ -168,14 +168,21 @@ unregister_connection(_SID,
 %% Specific anonymous auth functions
 %% ---------------------------------
 check_password(User, _AuthzId, Server, _Password) ->
-    {nocache,
-     case ejabberd_auth:user_exists_in_other_modules(?MODULE, User, Server) of
+    Result = maybe
+        false ?= ejabberd_auth:user_exists_in_other_modules(?MODULE, User, Server),
+        false ?= ejabberd_auth:user_exists_hook(User, Server),
+        Access = ejabberd_option:anonymous_access(Server),
+        allow ?= acl:match_rule(Server, Access, jid:make(User, Server, <<"">>)),
+        login(User, Server)
+    else
 	 %% If user exists in other module, reject anonnymous authentication
 	 true -> false;
 	 %% If we are not sure whether the user exists in other module, reject anon auth
 	 maybe_exists -> false;
-	 false -> login(User, Server)
-     end}.
+	 %% Account not allowed for anonymous authentication
+	 deny -> false
+    end,
+    {nocache, Result}.
 
 login(User, Server) ->
     case is_login_anonymous_enabled(Server) of

@@ -49,6 +49,8 @@ opt_type(allow_contrib_modules) ->
     econf:bool();
 opt_type(allow_multiple_connections) ->
     econf:bool();
+opt_type(anonymous_access) ->
+    econf:acl();
 opt_type(anonymous_protocol) ->
     econf:enum([sasl_anon, login_anon, both]);
 opt_type(api_permissions) ->
@@ -553,6 +555,7 @@ options() ->
      {allow_contrib_modules, true},
      {install_contrib_modules, []},
      {allow_multiple_connections, false},
+     {anonymous_access, [{deny, [{acl, admin}]}, {allow, [{acl, local}]}]},
      {anonymous_protocol, sasl_anon},
      {api_permissions,
       [{<<"admin access">>,

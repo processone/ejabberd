@@ -41,6 +41,7 @@
 	 count_users/2, get_password/2,
 	 get_password_s/2, get_password_with_authmodule/2,
 	 user_exists/2, user_exists_in_other_modules/3,
+	 user_exists_hook/2,
 	 remove_user/2, remove_user/3, plain_password_required/1,
 	 store_type/1, entropy/1, backend_type/1, password_format/1,
 	 which_users_exists/1]).
@@ -492,19 +493,13 @@ user_exists(User, Server) ->
 			    {Exists0 orelse Else, PerformExternalUserCheck0 orelse Check2}
 		    end
 		end, {false, PerformExtCheckInitial}, auth_modules(LServer)),
-	    case (not Exists) andalso PerformExternalUserCheck andalso ExternCheck andalso
-		 gen_mod:is_loaded(LServer, mod_last) of
+	    case (not Exists) andalso PerformExternalUserCheck andalso ExternCheck of
 		true ->
 			case ejabberd_sm:get_user_resources(LUser, LServer) of
 				[_|_] ->
 					true;
 				_ ->
-				    case mod_last:get_last_info(LUser, LServer) of
-					not_found ->
-					    false;
-					_ ->
-					    true
-				    end
+					user_exists_hook(User, Server)
 			end;
 		_ ->
 		    Exists
@@ -512,6 +507,9 @@ user_exists(User, Server) ->
 	_ ->
 	    false
     end.
+
+user_exists_hook(User, Server) ->
+    ejabberd_hooks:run_fold(check_user_exists, Server, false, [User, Server]).
 
 -spec user_exists_in_other_modules(atom(), binary(), binary()) -> boolean() | maybe_exists.
 user_exists_in_other_modules(Module, User, Server) ->
