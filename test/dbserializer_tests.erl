@@ -113,7 +113,6 @@ muc_clean(Config) ->
     mod_muc_admin:destroy_room(<<"test">>, MucHost),
     mod_muc_admin:destroy_room(<<"test2">>, MucHost),
     mod_muc_admin:muc_unregister_nick(<<"bob@server">>, MucHost),
-    export_import(Config, gen_mod:db_mod(Host, mod_muc)),
     ok.
 
 pubsub(Config) ->
