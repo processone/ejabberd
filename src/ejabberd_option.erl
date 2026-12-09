@@ -8,6 +8,7 @@
 -export([acme/0]).
 -export([allow_contrib_modules/0]).
 -export([allow_multiple_connections/0, allow_multiple_connections/1]).
+-export([anonymous_access/0, anonymous_access/1]).
 -export([anonymous_protocol/0, anonymous_protocol/1]).
 -export([api_permissions/0]).
 -export([append_host_config/0]).
@@ -210,6 +211,13 @@ allow_multiple_connections() ->
 -spec allow_multiple_connections(global | binary()) -> boolean().
 allow_multiple_connections(Host) ->
     ejabberd_config:get_option({allow_multiple_connections, Host}).
+
+-spec anonymous_access() -> [{'allow',[{'acl','local'},...]} | {'deny',[{'acl','admin'},...]},...] | acl:acl().
+anonymous_access() ->
+    anonymous_access(global).
+-spec anonymous_access(global | binary()) -> [{'allow',[{'acl','local'},...]} | {'deny',[{'acl','admin'},...]},...] | acl:acl().
+anonymous_access(Host) ->
+    ejabberd_config:get_option({anonymous_access, Host}).
 
 -spec anonymous_protocol() -> 'both' | 'login_anon' | 'sasl_anon'.
 anonymous_protocol() ->
