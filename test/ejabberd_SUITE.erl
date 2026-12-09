@@ -1121,7 +1121,10 @@ sasl2_no_user_login(Config0, Mech, Password) ->
 	      <<"PLAIN">> ->
 		  send(Config, Auth#sasl2_authenticate{
 				 initial_response = <<0, User/binary, 0, Password/binary>>}),
-		  recv(Config);
+          receive
+              #sasl2_success{} = V1 -> V1;
+              #sasl2_failure{} = V2 -> V2
+          end;
 	      _ ->
 		  sasl2_scram(Config, Auth, User, Password)
 	  end,
