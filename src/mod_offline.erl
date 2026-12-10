@@ -296,6 +296,16 @@ get_info(Acc, _From, _To, _Node, _Lang) ->
 -spec c2s_handle_info(c2s_state(), term()) -> c2s_state().
 c2s_handle_info(State, {resend_offline, Flag}) ->
     {stop, State#{resend_offline => Flag}};
+c2s_handle_info(#{resend_offline := false} = State, offline_message_stored) ->
+    {stop, State};
+c2s_handle_info(#{pres_last := Pres} = State, offline_message_stored) ->
+    case get_priority_from_presence(Pres) >= 0 of
+	true -> route_offline_messages(State);
+	false -> ok
+    end,
+    {stop, State};
+c2s_handle_info(State, offline_message_stored) ->
+    {stop, State};
 c2s_handle_info(State, _) ->
     State.
 
@@ -498,6 +508,7 @@ store_packet({_Action, #message{from = From, to = To} = Packet} = Acc) ->
 					  packet = Packet},
 		    case store_offline_msg(OffMsg) of
 			ok ->
+			    notify_stored(To),
 			    {offlined, Packet};
 			{error, Reason} ->
 			    discard_warn_sender(Packet, Reason),
@@ -511,6 +522,18 @@ store_packet({_Action, #message{from = From, to = To} = Packet} = Acc) ->
 	    maybe_update_cache(To, Packet),
 	    Acc
     end.
+
+%% ejabberd_sm stores a message when none of the user's sessions is available
+%% with a non-negative priority. A session's initial presence sets its priority
+%% and then pops the spool, so a message routed just before the priority was
+%% set can be committed just after the pop, and would wait in the spool for
+%% the next initial presence. Now that the row is committed, tell the user's
+%% sessions: one that is already available pops the spool again
+%% (c2s_handle_info/2), and one that isn't yet will pop it with its presence.
+%% The c2s process decides from its own state, so this holds across nodes.
+-spec notify_stored(jid()) -> ok.
+notify_stored(To) ->
+    ejabberd_sm:route(jid:remove_resource(To), offline_message_stored).
 
 -spec maybe_update_cache(jid(), message()) -> ok.
 maybe_update_cache(#jid{lserver = Server, luser = User}, Packet) ->
