@@ -456,6 +456,7 @@ master_slave_cases() ->
       master_slave_test(config_voice_request_interval),
       master_slave_test(config_visitor_nickchange),
       master_slave_test(config_captcha_subscribe),
+      master_slave_test(config_captcha_subscribe_join),
       master_slave_test(config_captcha_pow),
       master_slave_test(join_conflict),
       master_slave_test(duplicate_occupantid),
@@ -1826,6 +1827,20 @@ config_captcha_subscribe_slave(Config) ->
 			     sub_els = [#muc_subscribe{
 					   nick = MyNick,
 					   events = [?NS_MUCSUB_NODES_MESSAGES]}]}),
+    solve_captcha(Config, Room),
+    ct:comment("The subscription is answered"),
+    #iq{type = result, sub_els = [#muc_subscribe{}]} =
+	receive #iq{id = SubID} = SubRes -> SubRes end,
+    ct:comment("The room is still there"),
+    %% Unsubscribe before the master's message: we have no available
+    %% resource, so a MUC/Sub event would go to offline storage
+    %% and pop up in a later test
+    ok = unsubscribe(Config, Room),
+    put_event(Config, unsubscribed),
+    disconnect(Config).
+
+%% Answers the room's CAPTCHA challenge with the key from the captcha table
+solve_captcha(Config, Room) ->
     ct:comment("Solving the CAPTCHA"),
     #message{from = Room} = Challenge = recv_message(Config),
     #xcaptcha{xdata = #xdata{fields = Fs}} =
@@ -1839,16 +1854,41 @@ config_captcha_subscribe_slave(Config) ->
     #iq{type = result} =
 	send_recv(Config, #iq{type = set, to = Room,
 			      sub_els = [#xcaptcha{xdata = #xdata{type = submit,
-								  fields = Answer}}]}),
-    ct:comment("The subscription is answered"),
+								  fields = Answer}}]}).
+
+config_captcha_subscribe_join_master(Config) ->
+    PeerJID = ?config(peer, Config),
+    PeerNickJID = peer_muc_jid(Config),
+    ok = join_new(Config),
+    [104] = set_config(Config, [{captcha_protected, true},
+				    {allow_subscription, true}]),
+    put_event(Config, subscribe),
+    ct:comment("The peer joins"),
+    #muc_user{items = [#muc_item{jid = PeerJID, role = participant,
+				 affiliation = none}]} =
+	recv_muc_presence(Config, PeerNickJID, available),
+    ct:comment("The peer leaves"),
+    recv_muc_presence(Config, PeerNickJID, unavailable),
+    ok = leave(Config),
+    disconnect(Config).
+
+%% A CAPTCHA solved for a MUC/Sub subscription counts for
+%% captcha_grace_period, as one solved for a join does
+config_captcha_subscribe_join_slave(Config) ->
+    Room = muc_room_jid(Config),
+    subscribe = get_event(Config),
+    ct:comment("Subscribing to the captcha protected room"),
+    SubID = send(Config, #iq{type = set, to = Room,
+			     sub_els = [#muc_subscribe{
+					   nick = ?config(nick, Config),
+					   events = [?NS_MUCSUB_NODES_MESSAGES]}]}),
+    solve_captcha(Config, Room),
     #iq{type = result, sub_els = [#muc_subscribe{}]} =
 	receive #iq{id = SubID} = SubRes -> SubRes end,
-    ct:comment("The room is still there"),
-    %% Unsubscribe before the master's message: we have no available
-    %% resource, so a MUC/Sub event would go to offline storage
-    %% and pop up in a later test
     ok = unsubscribe(Config, Room),
-    put_event(Config, unsubscribed),
+    ct:comment("Joining with no new challenge"),
+    {[], _, _} = join(Config),
+    ok = leave(Config),
     disconnect(Config).
 
 config_captcha_pow_master(Config) ->
