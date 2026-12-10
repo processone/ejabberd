@@ -147,7 +147,73 @@ master_slave_cases(_DB) ->
      [master_slave_test(flex),
       master_slave_test(send_all),
       master_slave_test(from_mam),
-      master_slave_test(mucsub_mam)]}.
+      master_slave_test(mucsub_mam),
+      master_slave_test(presence_race)]}.
+
+%% A message routed while the peer's session is bound but not yet available
+%% goes to the offline spool. If the peer's initial presence pops the spool
+%% before that row is committed, the message must still be delivered in that
+%% session, not at its next initial presence.
+%% The hook below holds the message between ejabberd_sm's routing decision
+%% and mod_offline's insert (offline_message_hook, before mod_offline at 50)
+%% until the peer has sent its initial presence.
+presence_race_master(Config) ->
+    Server = ?config(server, Config),
+    BarePeer = jid:remove_resource(?config(peer, Config)),
+    register(offline_presence_race, self()),
+    ejabberd_hooks:add(offline_message_hook, Server,
+		       ?MODULE, hold_presence_race_message, 10),
+    wait_for_slave(Config),
+    send(Config, #message{to = BarePeer, type = chat,
+			  body = xmpp:mk_text(<<"routed before presence">>)}),
+    ct:comment("Waiting for the message to reach offline_message_hook"),
+    Held = receive {presence_race_held, Pid} -> Pid end,
+    suite:put_event(Config, send_presence),
+    presence_sent = get_event(Config),
+    ct:comment("Releasing the message to mod_offline"),
+    Held ! presence_race_release,
+    done = get_event(Config),
+    ejabberd_hooks:delete(offline_message_hook, Server,
+			  ?MODULE, hold_presence_race_message, 10),
+    unregister(offline_presence_race),
+    disconnect(Config).
+
+presence_race_slave(Config) ->
+    {U, S, _} = jid:tolower(my_jid(Config)),
+    wait_for_master(Config),
+    send_presence = get_event(Config),
+    %% The spool has been popped by the time our presence comes back
+    #presence{} = send_recv(Config, #presence{}),
+    suite:put_event(Config, presence_sent),
+    ct:comment("Waiting for the message stored after the spool was popped"),
+    Result = receive
+		 #message{body = [#text{data = <<"routed before presence">>}]} = Msg ->
+		     {ok, Msg}
+	     after 5000 ->
+		     {left_in_spool, mod_offline:count_offline_messages(U, S)}
+	     end,
+    suite:put_event(Config, done),
+    case Result of
+	{left_in_spool, _} ->
+	    %% Don't leave the row to the next tests' logins
+	    clean(Config);
+	{ok, _} ->
+	    ok
+    end,
+    {ok, #message{type = chat} = Msg1} = Result,
+    #delay{} = xmpp:get_subtag(Msg1, #delay{}),
+    ct:comment("Checking it came only once and nothing is left"),
+    receive #message{} = Dup -> ct:fail({duplicate, Dup}) after 500 -> ok end,
+    0 = mod_offline:count_offline_messages(U, S),
+    clean(disconnect(Config)).
+
+hold_presence_race_message(
+  {_, #message{body = [#text{data = <<"routed before presence">>}]}} = Acc) ->
+    offline_presence_race ! {presence_race_held, self()},
+    receive presence_race_release -> ok after 10000 -> ok end,
+    Acc;
+hold_presence_race_message(Acc) ->
+    Acc.
 
 flex_master(Config) ->
     send_messages(Config, 5),
