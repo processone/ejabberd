@@ -619,3 +619,18 @@ CREATE TABLE [dbo].[mqtt_pub] (
 
 CREATE UNIQUE CLUSTERED INDEX [mqtt_topic] ON [mqtt_pub] (topic)
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON);
+
+CREATE TABLE [dbo].[auth_fast_tokens] (
+        [username] [varchar] (250) NOT NULL,
+        [ua] [varchar] (250) NOT NULL,
+        [type] [char] (1) NOT NULL,
+        [token] [text] NOT NULL,
+        [created_at] [datetime] NOT NULL DEFAULT GETDATE(),
+        [expires] [datetime] NOT NULL,
+ CONSTRAINT [auth_fast_tokens_PRIMARY] PRIMARY KEY CLUSTERED
+(
+        [username] ASC,
+        [ua] ASC,
+        [type] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON)
+) TEXTIMAGE_ON [PRIMARY];
