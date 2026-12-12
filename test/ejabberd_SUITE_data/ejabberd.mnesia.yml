@@ -15,6 +15,7 @@ define_macro:
         forward_reports_to_third_party:
           - reports@mnesia.localhost
       mod_blocking: []
+      mod_carboncopy: []
       mod_caps:
         db_type: internal
       mod_invites:
