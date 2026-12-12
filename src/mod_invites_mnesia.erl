@@ -101,7 +101,8 @@ get_invite_by_invitee_t(_Host, {User, Host}) ->
         [] ->
             %% It might be a roster_only invite was used to create account but invitee has not been
             %% set
-            case mnesia:index_read(invite_token, User, #invite_token.account_name) of
+            case [I || I = #invite_token{type = roster_only, inviter = {_, IHost}}
+                           <- mnesia:index_read(invite_token, User, #invite_token.account_name), IHost == Host] of
                 [#invite_token{type = Type} = Invite] when Type == roster_only ->
                     Invite;
                 _ ->
