@@ -457,6 +457,7 @@ master_slave_cases() ->
       master_slave_test(config_visitor_nickchange),
       master_slave_test(config_captcha_subscribe),
       master_slave_test(config_captcha_pow),
+      master_slave_test(config_captcha_retry),
       master_slave_test(join_conflict),
       master_slave_test(duplicate_occupantid),
       master_slave_test(hats)
@@ -1891,6 +1892,49 @@ config_captcha_pow_slave(Config) ->
     #stanza_error{reason = 'not-authorized'} = xmpp:get_error(Refused),
     ct:comment("A correct proof of work lets us in"),
     {Id2, Prefix, Label} = recv_captcha_pow_challenge(Config),
+    #iq{type = result} =
+	send_recv(Config, captcha_pow_answer(Config, Id2,
+					     solve_captcha_pow(Prefix, Label))),
+    {[], _, _} = recv_join(Config, participant, none),
+    ok = leave(Config),
+    disconnect(Config).
+
+config_captcha_retry_master(Config) ->
+    PeerJID = ?config(slave, Config),
+    PeerNick = ?config(slave_nick, Config),
+    PeerNickJID = jid:replace_resource(muc_room_jid(Config), PeerNick),
+    CaptchaCmd = ejabberd_option:captcha_cmd(),
+    CaptchaPow = ejabberd_option:captcha_pow(),
+    ejabberd_config:set_option(captcha_cmd, undefined),
+    ejabberd_config:set_option(captcha_pow, 3),
+    try
+	ok = join_new(Config),
+	[104] = set_config(Config, [{captcha_protected, true}]),
+	put_event(Config, join),
+	ct:comment("The peer joins with the second challenge"),
+	#muc_user{items = [#muc_item{jid = PeerJID,
+				     role = participant,
+				     affiliation = none}]} =
+	    recv_muc_presence(Config, PeerNickJID, available),
+	#muc_user{items = [#muc_item{jid = PeerJID, role = none}]} =
+	    recv_muc_presence(Config, PeerNickJID, unavailable),
+	ok = leave(Config)
+    after
+	ejabberd_config:set_option(captcha_cmd, CaptchaCmd),
+	ejabberd_config:set_option(captcha_pow, CaptchaPow)
+    end,
+    disconnect(Config).
+
+config_captcha_retry_slave(Config) ->
+    join = get_event(Config),
+    ct:comment("Leaving the first challenge unanswered and joining again"),
+    {Id1, _, _} = recv_captcha_pow_challenge(Config),
+    {Id2, Prefix, Label} = recv_captcha_pow_challenge(Config),
+    true = Id1 /= Id2,
+    ct:comment("The first challenge expires"),
+    ejabberd_captcha ! {remove_id, Id1},
+    _ = sys:get_state(ejabberd_captcha),
+    ct:comment("The second challenge still lets us in"),
     #iq{type = result} =
 	send_recv(Config, captcha_pow_answer(Config, Id2,
 					     solve_captcha_pow(Prefix, Label))),

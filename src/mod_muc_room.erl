@@ -2639,6 +2639,13 @@ add_new_user(From, Nick, Packet, StateData) ->
 					to = From,
 					id = ID, body = Body,
 					sub_els = CaptchaEls},
+		      %% A challenge From left unanswered goes: the retry
+		      %% replaces its pending join, and its deadline (or a late
+		      %% wrong answer) would fail the retry.
+		      case maps:get(From, StateData#state.robots, none) of
+			  {_, _} -> ejabberd_captcha:drop_replaced(self(), From, ID);
+			  _ -> ok
+		      end,
 		      Robots = maps:put(From, {Nick, Packet},
 					StateData#state.robots),
 		      ejabberd_router:route(MsgPkt),
