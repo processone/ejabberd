@@ -112,7 +112,7 @@ create_captcha(SID, From, To, Lang, Limiter, Args) ->
 		   [{from, To}, {challenge, Id}, {sid, SID} | ChallengeFields],
 		   Lang, [challenge]),
 	    PowInstr = case Pow of
-			   N when is_integer(N), N >= 1 -> pow_instructions(Id, Lang, [pow]);
+			   N when is_integer(N), N >= 1 -> pow_instructions(Id, Lang);
 			   _ -> []
 		       end,
 	    X = #xdata{type = form, fields = Fs, instructions = PowInstr},
@@ -157,7 +157,7 @@ create_captcha_x(SID, To, Lang, Limiter, #xdata{fields = Fs} = X) ->
 			Lang, [challenge]),
 	    PowInstr = case PowState of
 			   undefined -> [];
-			   _ -> pow_instructions(Id, Lang, [pow])
+			   _ -> pow_instructions(Id, Lang)
 		       end,
 	    Captcha = X#xdata{type = form, fields = [H | Fs ++ T],
 			      instructions = X#xdata.instructions ++ PowInstr},
@@ -399,10 +399,8 @@ web_origin() ->
 %% The form's instructions naming the challenge's page, for a client that
 %% shows the form (its fields, the proof of work's as a text field) but can
 %% neither solve it nor shows the message's body or OOB.
--spec pow_instructions(binary(), binary(), list()) -> [binary()].
-pow_instructions(_Id, _Lang, []) ->
-    [];
-pow_instructions(Id, Lang, _PowFields) ->
+-spec pow_instructions(binary(), binary()) -> [binary()].
+pow_instructions(Id, Lang) ->
     case pow_page_url(Id) of
 	undefined ->
 	    [];
