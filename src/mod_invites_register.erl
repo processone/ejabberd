@@ -74,9 +74,10 @@ c2s_unauthenticated_packet(#{invite := Invite} = State,
                    User = Invite#invite_token.account_name,
                    IQ2 = xmpp:set_from_to(IQ1, jid:make(User, Server), jid:make(Server)),
                    Meta = xmpp:get_meta(IQ2),
+                   Captcha = captcha_needed(Server, Invite),
                    ResIQ =
                        mod_register:process_iq(
-                           xmpp:set_meta(IQ2, Meta#{pre_auth => true})),
+                           xmpp:set_meta(IQ2, Meta#{pre_auth => true, pre_auth_captcha => Captcha})),
                    ResIQ1 = xmpp:set_from_to(ResIQ, jid:make(Server), undefined),
                    {stop, ejabberd_c2s:send(State, ResIQ1)}
                 end);
@@ -89,7 +90,7 @@ c2s_unauthenticated_packet(#{invite := Invite, server := Server} = State,
     ?TRY_SUBTAG(IQ,
                 #register{},
                 fun(Register) ->
-                   case check_captcha(mod_register_opt:captcha_protected(Server), Register, IQ) of
+                   case check_captcha(captcha_needed(Server, Invite), Register, IQ) of
                        {ok, {Username, Password}} ->
                            #{ip := IP} = State,
                            {Address, _} = IP,
@@ -289,7 +290,23 @@ to_xmpp_error(Unexpected, Lang) ->
     xmpp:err_internal_server_error(
         mod_register:format_error(Unexpected), Lang).
 
-check_captcha(true, #register{xdata = X}, #iq{lang = Lang} = IQ) ->
+%% A token that still makes an account (or resets a password) stands for the
+%% CAPTCHA: it is asked only once the token no longer does (used meanwhile,
+%% expired, its inviter no longer allowed), as for a registration without one.
+%% A roster invitation stands for it only when its inviter may invite to
+%% create accounts (access_create_account), as the ;ibr=y of its URI says.
+captcha_needed(Server, #invite_token{token = Token}) ->
+    mod_register_opt:captcha_protected(Server)
+        andalso not stands_for_captcha(can_create_account_or_change_pw(Server, Token)).
+
+stands_for_captcha({true, #invite_token{type = roster_only, inviter = {User, Host}}}) ->
+    mod_invites:create_account_allowed(Host, jid:make(User, Host)) == ok;
+stands_for_captcha({true, _Invite}) ->
+    true;
+stands_for_captcha(false) ->
+    false.
+
+check_captcha(true, #register{xdata = #xdata{} = X}, #iq{lang = Lang} = IQ) ->
     XdataC =
         xmpp_util:set_xdata_field(#xdata_field{var = <<"FORM_TYPE">>,
                                                type = hidden,
@@ -297,26 +314,34 @@ check_captcha(true, #register{xdata = X}, #iq{lang = Lang} = IQ) ->
                                   X),
     case ejabberd_captcha:process_reply(XdataC) of
         ok ->
-            case process_xdata_submit(X) of
-                {ok, _} = Result ->
-                    Result;
-                _ ->
-                    Txt = ?T("Incorrect data form"),
-                    make_stripped_error(IQ, #register{}, xmpp:err_bad_request(Txt, Lang))
-            end;
+            xdata_credentials(X, IQ);
         {error, malformed} ->
             Txt = ?T("Incorrect CAPTCHA submit"),
-            make_stripped_error(IQ, #register{}, xmpp:err_bad_request(Txt, Lang));
+            {error, make_stripped_error(IQ, #register{}, xmpp:err_bad_request(Txt, Lang))};
         _ ->
             ErrText = ?T("The CAPTCHA verification has failed"),
-            make_stripped_error(IQ, #register{}, xmpp:err_not_allowed(ErrText, Lang))
+            {error, make_stripped_error(IQ, #register{}, xmpp:err_not_allowed(ErrText, Lang))}
     end;
+check_captcha(true, _Register, #iq{lang = Lang} = IQ) ->
+    Text = ?T("You need a client that supports x:data and CAPTCHA to register"),
+    {error, make_stripped_error(IQ, #register{}, xmpp:err_not_allowed(Text, Lang))};
 check_captcha(false, #register{username = Username, password = Password}, _IQ)
     when is_binary(Username), is_binary(Password) ->
     {ok, {Username, Password}};
+check_captcha(false, #register{xdata = #xdata{} = X}, IQ) ->
+    xdata_credentials(X, IQ);
 check_captcha(_IsCaptchaEnabled, _Register, IQ) ->
     ResIQ = make_stripped_error(IQ, #register{}, xmpp:err_bad_request()),
     {error, ResIQ}.
+
+xdata_credentials(X, #iq{lang = Lang} = IQ) ->
+    case process_xdata_submit(X) of
+        {ok, _} = Result ->
+            Result;
+        _ ->
+            Txt = ?T("Incorrect data form"),
+            {error, make_stripped_error(IQ, #register{}, xmpp:err_bad_request(Txt, Lang))}
+    end.
 
 process_xdata_submit(#xdata{fields = Fields}) ->
     case {mod_invites:xdata_field(<<"username">>, Fields, undefined),

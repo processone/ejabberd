@@ -147,6 +147,7 @@ single_cases() ->
       single_test(ibr_reserved),
       single_test(ibr_subscription),
       single_test(ibr_conflict),
+      single_test(ibr_captcha),
       single_test(http),
       single_test(create_invite_page),
       single_test(reset_token)]}.
@@ -804,6 +805,38 @@ receive_subscription_stanzas(Count,
               {timeout, Elements}
           end,
     receive_subscription_stanzas(Count - 1, Res, ServerJID, UserFullJID, NewAccountFullJID).
+
+%% With captcha_protected, a valid token stands for the CAPTCHA: the
+%% register form is the plain one and the plain submit registers. A token
+%% that went bad between the preauth and the submit does not.
+ibr_captcha(Config0) ->
+    Server = ?config(server, Config0),
+    OldRegisterOpts = gen_mod:get_module_opts(Server, mod_register),
+    NewRegisterOpts = gen_mod:set_opt(captcha_protected, true, OldRegisterOpts),
+    update_module_opts(Server, mod_register, NewRegisterOpts),
+    Config1 = reconnect(Config0),
+    ?match(#iq{type = error}, send_iq_register(Config1, <<"ibr_captcha_0">>)),
+    ?match(false, ejabberd_auth:user_exists(<<"ibr_captcha_0">>, Server)),
+
+    #invite_token{token = Token} = create_account_invite(Server, {<<>>, Server}),
+    ?match(#iq{type = result}, send_pars(Config1, Token)),
+    ?match(#iq{type = result, sub_els = [#register{username = <<>>, xdata = undefined}]},
+           send_get_iq_register(Config1)),
+    ?match(#iq{type = result}, send_iq_register(Config1, <<"ibr_captcha_1">>)),
+    ?match(true, ejabberd_auth:user_exists(<<"ibr_captcha_1">>, Server)),
+
+    Config2 = reconnect(Config1),
+    #invite_token{token = Token2} = create_account_invite(Server, {<<>>, Server}),
+    ?match(#iq{type = result}, send_pars(Config2, Token2)),
+    mod_invites:expire_invite_by_token(Server, Token2),
+    ?match(#iq{type = error}, send_iq_register(Config2, <<"ibr_captcha_2">>)),
+    ?match(false, ejabberd_auth:user_exists(<<"ibr_captcha_2">>, Server)),
+
+    ejabberd_auth:remove_user(<<"ibr_captcha_1">>, Server),
+    update_module_opts(Server, mod_register, OldRegisterOpts),
+    mod_invites:expire_invites(<<>>, Server),
+    mod_invites:cleanup_expired(),
+    disconnect(Config2).
 
 ibr_conflict(Config0) ->
     Server = ?config(server, Config0),
