@@ -552,12 +552,20 @@ is_reserved(Config) ->
     mod_invites:cleanup_expired(),
     #invite_token{token = Token} =
         mod_invites:create_account_invite(Server, Inviter, <<"reserved_user">>, false),
+    #invite_token{token = TokenLoud} =
+        mod_invites:create_account_invite(Server, Inviter, <<"LOUD_reserved_user">>, false),
     ?match({error, reserved},
            mod_invites:create_account_invite(Server, Inviter, <<"reserved_user">>, false)),
+    ?match({error, reserved},
+           mod_invites:create_account_invite(Server, Inviter, <<"RESERVED_USER">>, false)),
     ?match(false, mod_invites:is_reserved(Server, Token, <<"some_other_username">>)),
     ?match(false, mod_invites:is_reserved(Server, Token, <<"reserved_user">>)),
+    ?match(true, mod_invites:is_reserved(Server, Token, <<"loud_reserved_user">>)),
+    ?match(false, mod_invites:is_reserved(Server, TokenLoud, <<"loud_reserved_user">>)),
     ?match(true,
            mod_invites:is_reserved(Server, <<"some_other_token">>, <<"reserved_user">>)),
+    ?match(true,
+           mod_invites:is_reserved(Server, <<"some_other_token">>, <<"RESERVED_USER">>)),
     %% "use" token to create account under different name, then it should not be reserved anymore
     mod_invites:set_invitee(Server, Token, jid:make(<<"some_other_username">>, Server)),
     ?match(false,

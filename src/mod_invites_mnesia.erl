@@ -119,13 +119,13 @@ init(_Host, _Opts) ->
                             {attributes, record_info(fields, invite_token)},
                             {index, [inviter, invitee, account_name]}]).
 
-is_reserved(_Host, Token, User) ->
+is_reserved(_Host, Token, AccountName) ->
     lists:filter(fun(T) ->
                     #invite_token{} = I = hd(mnesia:dirty_read(invite_token, T)),
                     not mod_invites:is_expired(I)
                     andalso I#invite_token.token /= Token
                     andalso I#invite_token.invitee == <<>>
-                    andalso I#invite_token.account_name == User
+                    andalso I#invite_token.account_name == AccountName
                  end,
                  mnesia:dirty_all_keys(invite_token))
     =/= [].

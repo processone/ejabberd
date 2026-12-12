@@ -931,8 +931,13 @@ is_expired(#invite_token{expires = Expires}) ->
     < calendar:datetime_to_gregorian_seconds(
           calendar:now_to_universal_time(Now)).
 
-is_reserved(Host, Token, User) ->
-    db_call(Host, is_reserved, [Host, Token, User]).
+is_reserved(Host, Token, AccountName) ->
+    case jid:nodeprep(AccountName) of
+        error ->
+            true;
+        LAccountName ->
+            db_call(Host, is_reserved, [Host, Token, LAccountName])
+    end.
 
 -spec is_token_valid(binary(), binary()) -> boolean().
 is_token_valid(Host, Token) ->

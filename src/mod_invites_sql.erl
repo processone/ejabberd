@@ -239,12 +239,12 @@ get_invites_t(Host, {User, _Host}) ->
               end,
               Invites).
 
-is_reserved(Host, Token, User) ->
+is_reserved(Host, Token, AccountName) ->
     NOW = sql_now(),
     {selected, [{Count}]} =
         ejabberd_sql:sql_query(Host,
                                ?SQL("SELECT @(COUNT(*))d FROM invite_token WHERE %(Host)H AND token != %(Token)s AND "
-                                    "account_name = %(User)s AND invitee = '' AND expires > %(NOW)t")),
+                                    "account_name = %(AccountName)s AND invitee = '' AND expires > %(NOW)t")),
     Count > 0.
 
 is_token_valid(Host, Token, {User, Host}) ->
