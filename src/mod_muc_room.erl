@@ -128,7 +128,8 @@
 -ifdef(TEST).
 %% The CAPTCHA grace-period waiver and its bookkeeping, for muc_captcha_grace_tests.
 -export([captcha_waived/2, captcha_pass_valid/3, remember_captcha_pass/4,
-	 purge_captcha_passes/2, kick_revokes_captcha_pass/2]).
+	 purge_captcha_passes/2, kick_revokes_captcha_pass/2,
+	 cap_captcha_passes/1, stamps_captcha_pass/2]).
 -endif.
 
 -callback set_affiliation(binary(), binary(), binary(), jid(), affiliation_data()) -> ok | {error, any()}.
@@ -2305,10 +2306,13 @@ remove_online_user(JID, StateData, Reason) ->
     %% Keep the grace period running from when a CAPTCHA-solving occupant was
     %% last in the room: stamp their pass on the way out, so a reconnect a
     %% moment later rejoins without a fresh challenge however long the session
-    %% lasted. Only affiliation 'none' is challenged, so only it is remembered.
-    SD0 = case get_affiliation(JID, StateData) of
-	      none -> note_captcha_pass(JID, StateData);
-	      _ -> StateData
+    %% lasted. Only affiliation 'none' is challenged, so only it is remembered,
+    %% and only in a room that asks for the CAPTCHA (elsewhere nothing reads
+    %% the pass, and every stranger's leave would add one).
+    SD0 = case stamps_captcha_pass(get_affiliation(JID, StateData),
+				   StateData#state.config) of
+	      true -> note_captcha_pass(JID, StateData);
+	      false -> StateData
 	  end,
     NewStateData =
     ejabberd_hooks:run_fold(
@@ -2765,9 +2769,30 @@ captcha_pass_valid(LBareJID, Passed, NowMs) ->
 -spec remember_captcha_pass(ljid(), captcha_passes(), integer(),
 			    infinity | pos_integer()) -> captcha_passes().
 remember_captcha_pass(LBareJID, Passed, _NowMs, infinity) ->
-    maps:put(LBareJID, infinity, Passed);
+    maps:put(LBareJID, infinity, cap_captcha_passes(maps:remove(LBareJID, Passed)));
 remember_captcha_pass(LBareJID, Passed, NowMs, GraceMs) when is_integer(GraceMs) ->
-    maps:put(LBareJID, NowMs + GraceMs, purge_captcha_passes(Passed, NowMs)).
+    maps:put(LBareJID, NowMs + GraceMs,
+	     cap_captcha_passes(maps:remove(LBareJID, purge_captcha_passes(Passed, NowMs)))).
+
+%% Whether a leaving occupant's pass is stamped: affiliation 'none' (the only
+%% one challenged) in a captcha_protected room.
+-spec stamps_captcha_pass(affiliation(), #config{}) -> boolean().
+stamps_captcha_pass(none, #config{captcha_protected = true}) -> true;
+stamps_captcha_pass(_Affiliation, _Config) -> false.
+
+%% At most ?MAX_CAPTCHA_PASSES - 1 passes, so one more fits: the ones that
+%% expire first go (a flood of fresh JIDs through a room keeps the map, and
+%% the walk of each new pass, bounded).
+-define(MAX_CAPTCHA_PASSES, 10000).
+-spec cap_captcha_passes(captcha_passes()) -> captcha_passes().
+cap_captcha_passes(Passed) when map_size(Passed) < ?MAX_CAPTCHA_PASSES ->
+    Passed;
+cap_captcha_passes(Passed) ->
+    {First, _} = maps:fold(fun(K, Exp, none) -> {K, Exp};
+			      (K, Exp, {_, Min}) when Exp < Min -> {K, Exp};
+			      (_, _, Acc) -> Acc
+			   end, none, Passed),
+    cap_captcha_passes(maps:remove(First, Passed)).
 
 -spec purge_captcha_passes(captcha_passes(), integer()) -> captcha_passes().
 purge_captcha_passes(Passed, NowMs) ->
