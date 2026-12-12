@@ -32,6 +32,7 @@
          is_reserved/3, is_token_valid/3, list_invites/1, remove_user/2, set_invitee/5, transaction/2]).
 
 -include("mod_invites.hrl").
+-include_lib("stdlib/include/ms_transform.hrl").
 
 %% @format-begin
 
@@ -101,7 +102,11 @@ get_invite_by_invitee_t(_Host, {User, Host}) ->
         [] ->
             %% It might be a roster_only invite was used to create account but invitee has not been
             %% set
-            case mnesia:index_read(invite_token, User, #invite_token.account_name) of
+            case [I
+                  || I = #invite_token{type = roster_only, inviter = {_, IHost}}
+                         <- mnesia:index_read(invite_token, User, #invite_token.account_name),
+                     IHost == Host]
+            of
                 [#invite_token{type = Type} = Invite] when Type == roster_only ->
                     Invite;
                 _ ->
@@ -119,15 +124,13 @@ init(_Host, _Opts) ->
                             {attributes, record_info(fields, invite_token)},
                             {index, [inviter, invitee, account_name]}]).
 
-is_reserved(_Host, Token, User) ->
-    lists:filter(fun(T) ->
-                    #invite_token{} = I = hd(mnesia:dirty_read(invite_token, T)),
+is_reserved(_Host, Token, AccountName) ->
+    lists:filter(fun(I) ->
                     not mod_invites:is_expired(I)
                     andalso I#invite_token.token /= Token
                     andalso I#invite_token.invitee == <<>>
-                    andalso I#invite_token.account_name == User
                  end,
-                 mnesia:dirty_all_keys(invite_token))
+                 mnesia:dirty_index_read(invite_token, AccountName, #invite_token.account_name))
     =/= [].
 
 is_token_valid(Host, Token, Scope) ->
@@ -142,23 +145,22 @@ is_token_valid(Host, Token, Scope) ->
     end.
 
 list_invites(Host) ->
-    lists:filtermap(fun(Token) ->
-                       #invite_token{} = Invite = hd(mnesia:dirty_read(invite_token, Token)),
-                       case element(2, Invite#invite_token.inviter) of
-                           Host ->
-                               {true, Invite};
-                           _ ->
-                               false
-                       end
-                    end,
-                    mnesia:dirty_all_keys(invite_token)).
+    MS = ets:fun2ms(fun(#invite_token{inviter = {_, IHost}} = I) when IHost == Host -> I end),
+    mnesia:dirty_select(invite_token, MS).
 
 remove_user(User, Server) ->
     Inviter = {User, Server},
     [ok = mnesia:dirty_delete(invite_token, Token)
      || #invite_token{token = Token}
             <- mnesia:dirty_index_read(invite_token, Inviter, #invite_token.inviter)],
-    ok.
+    F = fun() -> get_invite_by_invitee_t(Server, Inviter) end,
+    {atomic, Res} = transaction(Server, F),
+    case Res of
+        {error, not_found} ->
+            ok;
+        #invite_token{token = Token} ->
+            ok = mnesia:dirty_delete(invite_token, Token)
+    end.
 
 -spec set_invitee(fun(() -> OkOrError), binary(), binary(), binary(), binary()) ->
                      OkOrError | {error, conflict}
@@ -178,9 +180,14 @@ set_invitee(F, _Host, Token, Invitee, AccountName) ->
                #invite_token{} = Invite ->
                    case F() of
                        ok ->
-                           ok =
-                               mnesia:write(Invite#invite_token{invitee = Invitee,
-                                                                account_name = AccountName});
+                           case AccountName of
+                               <<>> ->
+                                   ok = mnesia:write(Invite#invite_token{invitee = Invitee});
+                               _ ->
+                                   ok =
+                                       mnesia:write(Invite#invite_token{invitee = Invitee,
+                                                                        account_name = AccountName})
+                           end;
                        {error, _Res} = Error ->
                            Error
                    end
