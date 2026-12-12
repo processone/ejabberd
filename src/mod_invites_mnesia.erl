@@ -143,16 +143,13 @@ is_token_valid(Host, Token, Scope) ->
             throw(not_found)
     end.
 
+% elp:ignore W0048 (no_dialyzer_attribute)
+-dialyzer({nowarn_function, list_invites/1}).
+
+%% Dialzyer complains about record construction since we don't allow the wildcard attributes below.
+%% I'd reather not adapt the record definition just to be able to use the match_object syntax here.
 list_invites(Host) ->
-    lists:filtermap(fun(Token) ->
-                       case mnesia:dirty_read(invite_token, Token) of
-                           [#invite_token{inviter = {_, Host}} = Invite] ->
-                               {true, Invite};
-                           _ ->
-                               false
-                       end
-                    end,
-                    mnesia:dirty_all_keys(invite_token)).
+    mnesia:dirty_match_object(#invite_token{inviter = {'_', Host}, _ = '_'}).
 
 remove_user(User, Server) ->
     Inviter = {User, Server},
