@@ -32,6 +32,7 @@
          is_reserved/3, is_token_valid/3, list_invites/1, remove_user/2, set_invitee/5, transaction/2]).
 
 -include("mod_invites.hrl").
+-include_lib("stdlib/include/ms_transform.hrl").
 
 %% @format-begin
 
@@ -144,15 +145,8 @@ is_token_valid(Host, Token, Scope) ->
     end.
 
 list_invites(Host) ->
-    lists:filtermap(fun(Token) ->
-                       case mnesia:dirty_read(invite_token, Token) of
-                           [#invite_token{inviter = {_, Host}} = Invite] ->
-                               {true, Invite};
-                           _ ->
-                               false
-                       end
-                    end,
-                    mnesia:dirty_all_keys(invite_token)).
+    MS = ets:fun2ms(fun(#invite_token{inviter = {_, IHost}} = I) when IHost == Host -> I end),
+    mnesia:dirty_select(invite_token, MS).
 
 remove_user(User, Server) ->
     Inviter = {User, Server},
