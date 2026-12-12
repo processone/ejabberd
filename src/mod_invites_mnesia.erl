@@ -124,14 +124,12 @@ init(_Host, _Opts) ->
                             {index, [inviter, invitee, account_name]}]).
 
 is_reserved(_Host, Token, AccountName) ->
-    lists:filter(fun(T) ->
-                    #invite_token{} = I = hd(mnesia:dirty_read(invite_token, T)),
+    lists:filter(fun(I) ->
                     not mod_invites:is_expired(I)
                     andalso I#invite_token.token /= Token
                     andalso I#invite_token.invitee == <<>>
-                    andalso I#invite_token.account_name == AccountName
                  end,
-                 mnesia:dirty_all_keys(invite_token))
+                 mnesia:dirty_index_read(invite_token, AccountName, #invite_token.account_name))
     =/= [].
 
 is_token_valid(Host, Token, Scope) ->
@@ -147,9 +145,8 @@ is_token_valid(Host, Token, Scope) ->
 
 list_invites(Host) ->
     lists:filtermap(fun(Token) ->
-                       #invite_token{} = Invite = hd(mnesia:dirty_read(invite_token, Token)),
-                       case element(2, Invite#invite_token.inviter) of
-                           Host ->
+                       case mnesia:dirty_read(invite_token, Token) of
+                           [#invite_token{inviter = {_, Host}} = Invite] ->
                                {true, Invite};
                            _ ->
                                false
