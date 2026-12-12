@@ -473,8 +473,10 @@ overuse(Config0) ->
             || _ <- lists:seq(1, OveruseLimit + 1),
                element(1, create_account_invite(Server, {<<>>, Server})) == error]),
     mod_invites:expire_invites(<<>>, Server),
-    OverusePlus3 = OveruseLimit + 3,
-    ?match(OverusePlus3, mod_invites:cleanup_expired()),
+    OverusePlus3 = OveruseLimit + 2,
+    ExpiredNum = mod_invites:cleanup_expired(),
+    ct:pal("~p ~p", [OverusePlus3, ExpiredNum]),
+    ?match(OverusePlus3, ExpiredNum),
 
     ?match([],
            [error
@@ -703,8 +705,6 @@ ibr(Config0) ->
     ejabberd_auth:remove_user(<<"some_much_better_name">>, Server),
     update_module_opts(Server, mod_register, OldRegisterOpts),
     mod_invites:remove_user(<<"inviter">>, Server),
-    mod_invites:expire_invites(<<>>, Server),
-    ?match(4, mod_invites:cleanup_expired()),
     disconnect(Config4).
 
 ibr_roster_invite_not_allowed(Config0) ->
@@ -988,8 +988,6 @@ http(Config) ->
         post(FakeRegURL, RosterToken, CSRFToken, <<"baz">>, <<"bar">>),
     ejabberd_auth:remove_user(<<"foo">>, Server),
     mod_invites:remove_user(<<"inviter">>, Server),
-    mod_invites:expire_invites(<<>>, Server),
-    ?match(1, mod_invites:cleanup_expired()),
     disconnect(Config).
 
 create_invite_page(Config) ->

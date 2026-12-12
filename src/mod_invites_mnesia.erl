@@ -159,7 +159,16 @@ remove_user(User, Server) ->
     [ok = mnesia:dirty_delete(invite_token, Token)
      || #invite_token{token = Token}
             <- mnesia:dirty_index_read(invite_token, Inviter, #invite_token.inviter)],
-    ok.
+    F = fun() ->
+                get_invite_by_invitee_t(Server, Inviter)
+        end,
+    {atomic, Res} = transaction(Server, F),
+    case Res of
+        {error, not_found} ->
+            ok;
+        #invite_token{token = Token} ->
+            ok = mnesia:dirty_delete(invite_token, Token)
+    end.
 
 -spec set_invitee(fun(() -> OkOrError), binary(), binary(), binary(), binary()) ->
                      OkOrError | {error, conflict}
