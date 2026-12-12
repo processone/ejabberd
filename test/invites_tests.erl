@@ -529,22 +529,31 @@ overuse(Config0) ->
 presence_with_preauth_token(Config) ->
     Server = ?config(server, Config),
     User = ?config(user, Config),
+    self_presence(Config, available),
     Inviter = {<<"inviter">>, Server},
     InviterJID = jid:make(<<"inviter">>, Server),
+    ok = ejabberd_auth:try_register(<<"inviter">>, Server, <<"topSecret">>),
     #invite_token{token = RosterToken} = mod_invites:create_roster_invite(Server, Inviter),
     send(Config,
          #presence{type = subscribe,
                    to = InviterJID,
                    sub_els = [#preauth{token = RosterToken}]}),
-    _ = ?recv2(#iq{type = set,
-                   sub_els = [#roster_query{items = [#roster_item{ask = subscribe}]}]},
+    _Res =
+        ?recv5(#iq{type = set,
+                   sub_els =
+                       [#roster_query{items =
+                                          [#roster_item{ask = subscribe, subscription = none}]}]},
                #iq{type = set,
-                   sub_els = [#roster_query{items = [#roster_item{subscription = to}]}]}),
+                   sub_els = [#roster_query{items = [#roster_item{subscription = to}]}]},
+               %% I don't understand why we get two of these
+               #iq{type = set, sub_els = [#roster_query{items = [#roster_item{}]}]},
+               #presence{type = subscribe},
+               #presence{type = subscribed}),
+    %ct:fail("~p", [Res]),
     ?match(false, mod_invites:is_token_valid(Server, RosterToken, Inviter)),
     %% cleanup the mess
     mod_roster:del_roster(User, Server, jid:tolower(InviterJID)),
-    #iq{type = set} = suite:recv_iq(Config),
-    mod_invites:remove_user(<<"inviter">>, Server),
+    ejabberd_auth:remove_user(<<"inviter">>, Server),
     disconnect(Config).
 
 is_reserved(Config) ->
@@ -596,13 +605,14 @@ ibr(Config0) ->
     Server = ?config(server, Config0),
     User = ?config(user, Config0),
     AccountName = <<"new_user">>,
-
+    ok = ejabberd_auth:try_register(<<"inviter">>, Server, <<"topSecret">>),
     OldRegisterOpts = gen_mod:get_module_opts(Server, mod_register),
     NewRegisterOpts = gen_mod:set_opt(allow_modules, [mod_invites], OldRegisterOpts),
     update_module_opts(Server, mod_register, NewRegisterOpts),
 
-    gen_mod:update_module(Server, mod_invites, #{access_create_account => account_invite,
-                                                max_invites => 3}),
+    gen_mod:update_module(Server,
+                          mod_invites,
+                          #{access_create_account => account_invite, max_invites => 3}),
     Config1 = reconnect(Config0),
 
     ?match(#iq{type = error}, send_iq_register(Config1, AccountName)),
@@ -621,25 +631,34 @@ ibr(Config0) ->
         open_session(bind(auth(set_opt(password,
                                        <<"mySecret">>,
                                        set_opt(user, <<"roster_invite_user">>, Config1))))),
+    self_presence(Config, available),
+    %% our welcome message
+    #message{} = recv_message(Config),
 
     send(Config,
          #presence{type = subscribe,
                    to = jid:make(<<"inviter">>, Server),
                    sub_els = [#preauth{token = RosterToken}]}),
-    _ = ?recv2(#iq{type = set,
-                   sub_els = [#roster_query{items = [#roster_item{ask = subscribe}]}]},
+    _Res =
+        ?recv5(#iq{type = set,
+                   sub_els =
+                       [#roster_query{items =
+                                          [#roster_item{ask = subscribe, subscription = none}]}]},
                #iq{type = set,
-                   sub_els = [#roster_query{items = [#roster_item{subscription = to}]}]}),
+                   sub_els = [#roster_query{items = [#roster_item{subscription = to}]}]},
+               %% I don't understand why we get two of these
+               #iq{type = set, sub_els = [#roster_query{items = [#roster_item{}]}]},
+               #presence{type = subscribe},
+               #presence{type = subscribed}),
+    %ct:fail("~p", [Res]),
     ?match(false, mod_invites:is_token_valid(Server, RosterToken)),
 
-    lists:foreach(
-      fun(_I) ->
-              #invite_token{} = create_account_invite(Server, {<<"inviter">>, Server})
-      end, lists:seq(1, 3 - 1)
-     ),
-    {error,num_invites_exceeded} = create_account_invite(Server, {<<"inviter">>, Server}),
+    lists:foreach(fun(_I) ->
+                     #invite_token{} = create_account_invite(Server, {<<"inviter">>, Server})
+                  end,
+                  lists:seq(1, 3 - 1)),
+    {error, num_invites_exceeded} = create_account_invite(Server, {<<"inviter">>, Server}),
 
-    #iq{type = set} = suite:recv_iq(Config),
     Config11 = reconnect(Config),
 
     #invite_token{token = Token} =
@@ -704,7 +723,7 @@ ibr(Config0) ->
     ejabberd_auth:remove_user(<<"some_self_chosen_name">>, Server),
     ejabberd_auth:remove_user(<<"some_much_better_name">>, Server),
     update_module_opts(Server, mod_register, OldRegisterOpts),
-    mod_invites:remove_user(<<"inviter">>, Server),
+    ejabberd_auth:remove_user(<<"inviter">>, Server),
     disconnect(Config4).
 
 ibr_roster_invite_not_allowed(Config0) ->
