@@ -4746,12 +4746,20 @@ set_vcard_xupdate(State) ->
     State.
 
 get_occupant_initial_role(Jid, Affiliation, #state{roles = Roles} = StateData) ->
-    DefaultRole = get_default_role(Affiliation, StateData),
-    case (StateData#state.config)#config.moderated of
-        true ->
-            get_occupant_stored_role(Jid, Roles, DefaultRole);
-        false ->
-            DefaultRole
+    case get_default_role(Affiliation, StateData) of
+        none ->
+            %% An outcast, or no member of a members-only room: a role
+            %% remembered from before (a moderated room keeps one per bare
+            %% JID, e.g. a visitor's when its affiliation was taken away while
+            %% the room was open) does not let it in.
+            none;
+        DefaultRole ->
+            case (StateData#state.config)#config.moderated of
+                true ->
+                    get_occupant_stored_role(Jid, Roles, DefaultRole);
+                false ->
+                    DefaultRole
+            end
     end.
 
 get_occupant_stored_role(Jid, Roles, DefaultRole) ->
