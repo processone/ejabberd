@@ -599,7 +599,8 @@ ibr(Config0) ->
     NewRegisterOpts = gen_mod:set_opt(allow_modules, [mod_invites], OldRegisterOpts),
     update_module_opts(Server, mod_register, NewRegisterOpts),
 
-    gen_mod:update_module(Server, mod_invites, #{access_create_account => account_invite}),
+    gen_mod:update_module(Server, mod_invites, #{access_create_account => account_invite,
+                                                max_invites => 3}),
     Config1 = reconnect(Config0),
 
     ?match(#iq{type = error}, send_iq_register(Config1, AccountName)),
@@ -628,6 +629,13 @@ ibr(Config0) ->
                #iq{type = set,
                    sub_els = [#roster_query{items = [#roster_item{subscription = to}]}]}),
     ?match(false, mod_invites:is_token_valid(Server, RosterToken)),
+
+    lists:foreach(
+      fun(_I) ->
+              #invite_token{} = create_account_invite(Server, {<<"inviter">>, Server})
+      end, lists:seq(1, 3 - 1)
+     ),
+    {error,num_invites_exceeded} = create_account_invite(Server, {<<"inviter">>, Server}),
 
     #iq{type = set} = suite:recv_iq(Config),
     Config11 = reconnect(Config),

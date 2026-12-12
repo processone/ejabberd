@@ -289,8 +289,10 @@ set_invitee(Fun, Host, Token, Invitee, AccountName) ->
     Trans =
         fun() ->
            {updated, 1} =
-               ejabberd_sql:sql_query_t(?SQL("UPDATE invite_token SET invitee = %(Invitee)s, account_name = %(AccountName)s WHERE "
-                                             "%(Host)H AND token = %(Token)s AND invitee = '' AND (type != 'R' OR account_name = '' OR %(AccountName)s = '')")),
+               ejabberd_sql:sql_query_t(
+                 ?SQL("UPDATE invite_token SET invitee = %(Invitee)s, account_name ="
+                      " CASE WHEN %(AccountName)s = '' THEN account_name ELSE %(AccountName)s END WHERE"
+                      " %(Host)H AND token = %(Token)s AND invitee = '' AND (type != 'R' OR account_name = '' OR %(AccountName)s = '')")),
            ok = Fun()
         end,
     case ejabberd_sql:sql_transaction(Host, Trans) of
