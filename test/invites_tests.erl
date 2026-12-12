@@ -144,6 +144,8 @@ single_cases() ->
       single_test(is_reserved),
       single_test(stream_feature),
       single_test(ibr),
+      single_test(ibr_roster_invite_not_allowed),
+      single_test(ibr_roster_invite_max_invites),
       single_test(ibr_reserved),
       single_test(ibr_subscription),
       single_test(ibr_conflict),
@@ -501,8 +503,9 @@ overuse(Config0) ->
         mod_invites:create_roster_invite(Server, {<<"foo">>, Server}),
 
     Config1 = reconnect(Config0),
-    update_module_opts(Server, mod_invites, OldOpts),
-
+    update_module_opts(Server,
+                       mod_invites,
+                       gen_mod_set_opts(OldOpts, [{access_create_account, account_invite}])),
     ?match(#iq{type = result}, send_pars(Config1, RToken2)),
     ?match(#iq{type = result}, send_iq_register(Config1, <<"overuser">>)),
 
@@ -518,6 +521,7 @@ overuse(Config0) ->
 
     #invite_token{} = create_account_invite(Server, {<<"overuser">>, Server}),
     ejabberd_auth:remove_user(<<"overuser">>, Server),
+    update_module_opts(Server, mod_invites, OldOpts),
     meck:unload([mod_invites]).
 
 presence_with_preauth_token(Config) ->
@@ -587,6 +591,7 @@ ibr(Config0) ->
     NewRegisterOpts = gen_mod:set_opt(allow_modules, [mod_invites], OldRegisterOpts),
     update_module_opts(Server, mod_register, NewRegisterOpts),
 
+    gen_mod:update_module(Server, mod_invites, #{access_create_account => account_invite}),
     Config1 = reconnect(Config0),
 
     ?match(#iq{type = error}, send_iq_register(Config1, AccountName)),
@@ -685,6 +690,40 @@ ibr(Config0) ->
     mod_invites:expire_invites(<<>>, Server),
     ?match(4, mod_invites:cleanup_expired()),
     disconnect(Config4).
+
+ibr_roster_invite_not_allowed(Config0) ->
+    Server = ?config(server, Config0),
+
+    gen_mod:update_module(Server, mod_invites, #{access_create_account => none}),
+
+    Config1 = reconnect(Config0),
+    #invite_token{token = RosterToken} =
+        mod_invites:create_roster_invite(Server, {<<"inviter">>, Server}),
+    ?match(#iq{type = error}, send_pars(Config1, RosterToken)),
+
+    mod_invites:remove_user(<<"inviter">>, Server),
+    disconnect(Config1).
+
+ibr_roster_invite_max_invites(Config0) ->
+    Server = ?config(server, Config0),
+
+    gen_mod:update_module(Server,
+                          mod_invites,
+                          #{access_create_account => account_invite, max_invites => 3}),
+
+    #invite_token{token = RosterToken} =
+        mod_invites:create_roster_invite(Server, {<<"inviter">>, Server}),
+
+    lists:foreach(fun(_I) ->
+                     #invite_token{} = create_account_invite(Server, {<<"inviter">>, Server})
+                  end,
+                  lists:seq(1, 3)),
+
+    Config1 = reconnect(Config0),
+    ?match(#iq{type = error}, send_pars(Config1, RosterToken)),
+
+    mod_invites:remove_user(<<"inviter">>, Server),
+    disconnect(Config1).
 
 ibr_reserved(Config0) ->
     Server = ?config(server, Config0),
@@ -811,6 +850,7 @@ ibr_conflict(Config0) ->
     OldRegisterOpts = gen_mod:get_module_opts(Server, mod_register),
     NewRegisterOpts = gen_mod:set_opt(allow_modules, [mod_invites], OldRegisterOpts),
     update_module_opts(Server, mod_register, NewRegisterOpts),
+    gen_mod:update_module(Server, mod_invites, #{access_create_account => account_invite}),
 
     Config1 = reconnect(Config0),
 
@@ -940,6 +980,8 @@ create_invite_page(Config) ->
     Server = ?config(server, Config),
     User = ?config(user, Config),
     Password = ?config(password, Config),
+
+    gen_mod:update_module(Server, mod_invites, #{access_create_account => none}),
 
     AutoURL = ejabberd_http:get_auto_url(any, mod_invites),
     BaseURL = misc:expand_keyword(<<"@HOST@">>, AutoURL, Server),

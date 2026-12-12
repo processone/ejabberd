@@ -48,7 +48,7 @@
 
 %% helpers
 -export([create_account_allowed/2, create_account_invite/4, get_invite/2, get_invites_tree_t/2,
-         get_max_invites/2, is_create_allowed/2, is_expired/1, is_reserved/3, is_token_valid/2,
+         get_max_invites/2, is_not_max_invites_exceeded/2, is_expired/1, is_reserved/3, is_token_valid/2,
          overuse_limit/0, roster_add/2, send_presence/3, set_invitee/3, set_invitee/5, token_uri/1,
          transaction/2, xdata_field/3]).
 
@@ -1011,17 +1011,17 @@ check_account_name(AccountName, Host) ->
 check_max_invites_t(roster_only, _) ->
     ok;
 check_max_invites_t(_Type, {User, Host}) ->
-    case is_create_allowed_t(User, Host) of
+    case is_not_max_invites_exceeded_t(User, Host) of
         true ->
             ok;
         false ->
             {error, num_invites_exceeded}
     end.
 
-is_create_allowed(User, Host) ->
-    transaction(Host, fun() -> is_create_allowed_t(User, Host) end).
+is_not_max_invites_exceeded(User, Host) ->
+    transaction(Host, fun() -> is_not_max_invites_exceeded_t(User, Host) end).
 
-is_create_allowed_t(User, Host) ->
+is_not_max_invites_exceeded_t(User, Host) ->
     case get_max_invites(User, Host) of
         infinity ->
             true;
@@ -1312,12 +1312,13 @@ check(Check, Args, Fun, Else) ->
             Else(Reason)
     end.
 
-create_account_allowed(Host, User) ->
+-spec create_account_allowed(Host :: binary(), Jid :: jid()) -> ok | {error, not_allowed}.
+create_account_allowed(Host, Jid) ->
     case mod_invites_opt:access_create_account(Host) of
         none ->
             {error, not_allowed};
         Access ->
-            case acl:match_rule(Host, Access, User) of
+            case acl:match_rule(Host, Access, Jid) of
                 deny ->
                     {error, not_allowed};
                 allow ->
