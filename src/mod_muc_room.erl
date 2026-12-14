@@ -70,7 +70,8 @@
          add_groupchat_message/6,
          process_item_change/3,
          remove_all_users/3,
-         change_config/2]).
+         change_config/2,
+         set_affiliation_db/4]).
 
 
 %% gen_fsm callbacks
@@ -1749,23 +1750,7 @@ process_unavailable_presence(From, Packet, Nick, StateData) ->
     remove_online_user(From, NewState, Reason).
 
 -spec set_affiliation(jid(), #affiliation{}, state()) -> state().
-set_affiliation(JID, AffiliationData,
-		#state{config = #config{persistent = false}} = StateData) ->
-    set_affiliation_fallback(JID, AffiliationData, StateData);
 set_affiliation(JID, AffiliationData, StateData) ->
-    ServerHost = StateData#state.server_host,
-    Room = StateData#state.room,
-    Host = StateData#state.host,
-    Mod = gen_mod:db_mod(ServerHost, mod_muc),
-    case Mod:set_affiliation(ServerHost, Room, Host, JID, AffiliationData) of
-	ok ->
-	    StateData;
-	{error, _} ->
-	    set_affiliation_fallback(JID, AffiliationData, StateData)
-    end.
-
--spec set_affiliation_fallback(jid(), #affiliation{}, state()) -> state().
-set_affiliation_fallback(JID, AffiliationData, StateData) ->
     Remove =
         case AffiliationData of
             #affiliation{affiliation = none} -> true;
@@ -1776,15 +1761,44 @@ set_affiliation_fallback(JID, AffiliationData, StateData) ->
           muc_set_affiliation, StateData#state.server_host,
           {StateData, AffiliationData, Remove},
           [JID]),
+    set_affiliation_db(JID, AffiliationData2, Remove2, StateData2).
+
+-spec set_affiliation_db(jid(), #affiliation{}, boolean(), state()) -> state().
+set_affiliation_db(JID, AffiliationData, Remove, StateData) ->
+    ServerHost = StateData#state.server_host,
+    Room = StateData#state.room,
+    Host = StateData#state.host,
+    Res =
+        case (StateData#state.config)#config.persistent of
+            false ->
+                {error, not_persistent};
+            _ ->
+                Mod = gen_mod:db_mod(ServerHost, mod_muc),
+                case Remove of
+                    true ->
+                        Mod:set_affiliation(ServerHost, Room, Host, JID, none);
+                    _ ->
+                        Mod:set_affiliation(ServerHost, Room, Host, JID, AffiliationData)
+                end
+        end,
+    case Res of
+	ok ->
+	    StateData;
+	{error, _} ->
+	    set_affiliation_fallback(JID, AffiliationData, Remove, StateData)
+    end.
+
+-spec set_affiliation_fallback(jid(), #affiliation{}, boolean(), state()) -> state().
+set_affiliation_fallback(JID, AffiliationData, Remove, StateData) ->
     LJID = jid:remove_resource(jid:tolower(JID)),
-    Affiliations = case Remove2 of
+    Affiliations = case Remove of
 		       true ->
-			   maps:remove(LJID, StateData2#state.affiliations);
+			   maps:remove(LJID, StateData#state.affiliations);
 		       _ ->
-			   maps:put(LJID, AffiliationData2,
-				    StateData2#state.affiliations)
+			   maps:put(LJID, AffiliationData,
+				    StateData#state.affiliations)
 		   end,
-    StateData2#state{affiliations = Affiliations}.
+    StateData#state{affiliations = Affiliations}.
 
 -spec set_affiliations(affiliations(), state()) -> state().
 set_affiliations(Affiliations,
