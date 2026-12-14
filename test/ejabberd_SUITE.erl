@@ -1133,10 +1133,10 @@ sasl2_no_user_login(Config0, Mech, Password) ->
 	    LUser = jid:nodeprep(User),
 	    true = LRes /= <<>>,
 	    #bind2_bound{} = xmpp:get_subtag(Pkt, #bind2_bound{}),
-	    #stream_features{} = recv(Config),
-	    #iq{type = result} =
-		send_recv(Config, #iq{type = get, sub_els = [#ping{}],
+	    receive #stream_features{} -> ok end,
+	    send(Config, #iq{type = get, sub_els = [#ping{}],
 				      to = server_jid(Config)}),
+	    receive #iq{type = result} -> ok end,
 	    disconnect(Config),
 	    success;
 	#sasl2_failure{} ->
@@ -1163,7 +1163,7 @@ sasl2_scram(Config, #sasl2_authenticate{mechanism = Mech} = Auth, User, Password
     CNonce = base64:encode(crypto:strong_rand_bytes(18)),
     Bare = <<"n=", Name/binary, ",r=", CNonce/binary>>,
     send(Config, Auth#sasl2_authenticate{initial_response = <<GS2/binary, Bare/binary>>}),
-    case recv(Config) of
+    receive
 	#sasl2_challenge{text = First} ->
 	    Attrs = [{K, V} || <<K, $=, V/binary>> <- binary:split(First, <<",">>, [global])],
 	    {_, Nonce} = lists:keyfind($r, 1, Attrs),
@@ -1187,16 +1187,14 @@ sasl2_scram(Config, #sasl2_authenticate{mechanism = Mech} = Auth, User, Password
 	    Proof = crypto:exor(ClientKey, Signature),
 	    send(Config, #sasl2_response{
 			    text = <<NoProof/binary, ",p=", (base64:encode(Proof))/binary>>}),
-	    case recv(Config) of
+	    receive
 		#sasl2_success{additional_data = <<"v=", V/binary>>} = Pkt ->
 		    V = base64:encode(scram:server_signature(
 					Algo, scram:server_key(Algo, Salted), AuthMessage)),
 		    Pkt;
-		Other ->
-		    Other
-	    end;
-	Other ->
-	    Other
+	        #sasl2_failure{} = Failure ->
+                    Failure
+	    end
     end.
 
 auth_external(Config0) ->
