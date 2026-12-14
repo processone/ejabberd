@@ -168,6 +168,7 @@ jobs:
         echo "::endgroup::"
 
     - name: Upload CT logs
+      if: always()
       uses: actions/upload-artifact@v7
       with:
         name: ct-logs-${{ matrix.otp }}
