@@ -119,3 +119,31 @@ config_change_keeps_pass_test() ->
 non_removal_keeps_pass_test() ->
     ?assertNot(mod_muc_room:kick_revokes_captcha_pass(participant, undefined)),
     ?assertNot(mod_muc_room:kick_revokes_captcha_pass(visitor, config_change)).
+
+%% ---- the passes stay bounded ----
+
+%% A leave stamps a pass only for affiliation 'none' in a captcha_protected
+%% room: elsewhere nothing reads it.
+stamps_only_in_captcha_rooms_test() ->
+    ?assert(mod_muc_room:stamps_captcha_pass(none, #config{lang = <<"en">>, captcha_protected = true})),
+    ?assertNot(mod_muc_room:stamps_captcha_pass(none, #config{lang = <<"en">>, captcha_protected = false})),
+    ?assertNot(mod_muc_room:stamps_captcha_pass(member, #config{lang = <<"en">>, captcha_protected = true})).
+
+%% Past 10000 passes the ones that expire first go; a pass renewed takes no
+%% other's place.
+cap_test() ->
+    Full = maps:from_list([{{integer_to_binary(I), ?S, <<>>}, 1000000 + I} || I <- lists:seq(1, 10000)]),
+    Kept = mod_muc_room:remember_captcha_pass(?BARE, Full#{{<<"inf">>, ?S, <<>>} => infinity}, 0, 60000),
+    ?assertEqual(10000, map_size(Kept)),
+    ?assertEqual(60000, maps:get(?BARE, Kept)),
+    ?assertEqual(infinity, maps:get({<<"inf">>, ?S, <<>>}, Kept)),
+    ?assertNot(maps:is_key({<<"1">>, ?S, <<>>}, Kept)),
+    ?assertNot(maps:is_key({<<"2">>, ?S, <<>>}, Kept)),
+    ?assert(maps:is_key({<<"3">>, ?S, <<>>}, Kept)),
+    Again = mod_muc_room:remember_captcha_pass(?BARE, Kept, 0, 60000),
+    ?assertEqual(maps:keys(Kept), maps:keys(Again)),
+    Inf = mod_muc_room:remember_captcha_pass({<<"x">>, ?S, <<>>}, Kept, 0, infinity),
+    ?assertEqual(10000, map_size(Inf)),
+    ?assertEqual(infinity, maps:get({<<"x">>, ?S, <<>>}, Inf)),
+    ?assertNot(maps:is_key(?BARE, Inf)),
+    ?assertEqual(#{}, mod_muc_room:cap_captcha_passes(#{})).
