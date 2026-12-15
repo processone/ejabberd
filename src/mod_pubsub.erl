@@ -1309,7 +1309,12 @@ iq_pubsub(Host, Access, #iq{from = From, type = IQType, lang = Lang,
 	    {error, extended_error(xmpp:err_bad_request(), err_nodeid_required())};
 	{get, #pubsub{options = #ps_options{node = Node, subid = SubId, jid = JID},
 		      _ = undefined}} ->
-	    get_options(Host, Node, JID, SubId, Lang);
+		case jid:remove_resource(JID) == jid:remove_resource(From) of
+			true ->
+			    get_options(Host, Node, JID, SubId, Lang);
+			_ ->
+			    {error, extended_error(xmpp:err_bad_request(), err_invalid_jid())}
+		end;
 	{set, #pubsub{options = #ps_options{node = Node, subid = SubId,
 					    jid = JID, xdata = XData},
 		      _ = undefined}} ->
@@ -1317,7 +1322,12 @@ iq_pubsub(Host, Access, #iq{from = From, type = IQType, lang = Lang,
 		{error, _} = Err ->
 		    Err;
 		Config ->
-		    set_options(Host, Node, JID, SubId, Config)
+			case jid:remove_resource(JID) == jid:remove_resource(From) of
+				true ->
+				    set_options(Host, Node, JID, SubId, Config);
+				_ ->
+				    {error, extended_error(xmpp:err_bad_request(), err_invalid_jid())}
+			end
 	    end;
 	{set, #pubsub{}} ->
 	    {error, xmpp:err_bad_request()};

@@ -233,6 +233,7 @@ master_slave_cases() ->
     {pubsub_master_slave, [sequence],
      [master_slave_test(publish),
       master_slave_test(subscriptions),
+      master_slave_test(subopts),
       master_slave_test(affiliations),
       master_slave_test(authorize),
       master_slave_test(pep_last_item_on_login),
@@ -304,6 +305,47 @@ subscriptions_slave(Config) ->
 					   type = Type}}]} =
 		  recv_message(Config)
       end, [subscribed, unconfigured, pending, none]),
+    disconnect(Config).
+
+subopts_master(Config) ->
+    MyJID = my_jid(Config),
+    Node = ?config(pubsub_node, Config),
+	wait_for_slave(Config),
+    ?match(Node, create_node(Config, Node)),
+	ok = set_subscriptions(Config, Node, [{MyJID, subscribed}]),
+	?recv1(#message{
+		sub_els =
+			[#ps_event{
+				subscription = #ps_subscription{
+				node = Node,
+				jid = MyJID,
+				type = subscribed}}]}),
+	put_event(Config, ready),
+    PJID = pubsub_jid(Config),
+    case send_recv(Config,
+		   #iq{type = get, to = PJID,
+		       sub_els = [#pubsub{options = #ps_options{jid = MyJID, node = Node}}]}) of
+		#iq{type = result} ->
+		   	ok;
+		#iq{type = error} = IQ ->
+		    ?match(#stanza_error{reason = 'feature-not-implemented'},
+			    xmpp:get_subtag(IQ, #stanza_error{}))
+	end,
+	done = get_event(Config),
+    delete_node(Config, Node),
+    disconnect(Config).
+
+subopts_slave(Config) ->
+	wait_for_master(Config),
+	ready = get_event(Config),
+    Peer = ?config(master, Config),
+    Node = ?config(pubsub_node, Config),
+    PJID = pubsub_jid(Config),
+    ?match(#iq{type = error},
+    	send_recv(Config,
+		   #iq{type = get, to = PJID,
+		       sub_els = [#pubsub{options = #ps_options{jid = Peer, node = Node}}]})),
+	put_event(Config, done),
     disconnect(Config).
 
 affiliations_master(Config) ->
