@@ -41,7 +41,7 @@
 	 check_captcha/2, process_reply/1, process/2,
 	 is_feature_available/0, create_captcha_x/5,
 	 host_up/1, host_down/1,
-	 config_reloaded/0, process_iq/1]).
+	 config_reloaded/0, process_iq/1, drop_replaced/3]).
 
 -ifdef(TEST).
 -export([verify_pow/3, pow_label/1, insert_pow_challenge/3]).
@@ -430,10 +430,11 @@ handle_cast(Msg, State) ->
 
 handle_info({remove_id, Id}, State) ->
     ?DEBUG("CAPTCHA ~p timed out", [Id]),
-    case ets:lookup(captcha, Id) of
+    %% taken, not looked up: a challenge drop_replaced/3 drops is either
+    %% gone before this or fails nobody
+    case ets:take(captcha, Id) of
 	[#captcha{args = Args, pid = Pid}] ->
-	    callback(captcha_failed, Pid, Args),
-	    ets:delete(captcha, Id);
+	    callback(captcha_failed, Pid, Args);
 	_ -> ok
     end,
     {noreply, State};
@@ -707,6 +708,24 @@ check_captcha_setup() ->
 	false ->
 	    pow_configured()
     end.
+
+%% Drops the challenges Pid issued for Args before the one with id Keep,
+%% with no callback: a new challenge for the same request replaced them, and
+%% their deadline must not fail it.
+-spec drop_replaced(pid(), term(), binary()) -> ok.
+drop_replaced(Pid, Args, Keep) ->
+    Ids = ets:select(captcha,
+		     [{#captcha{id = '$1', pid = '$2', args = '$3', _ = '_'},
+		       [{'=/=', '$1', Keep}, {'=:=', '$2', {const, Pid}},
+			{'=:=', '$3', {const, Args}}],
+		       ['$1']}]),
+    lists:foreach(
+      fun(Id) ->
+	      case ets:take(captcha, Id) of
+		  [#captcha{tref = Tref}] -> misc:cancel_timer(Tref);
+		  [] -> ok
+	      end
+      end, Ids).
 
 -spec lookup_captcha(binary()) -> {ok, #captcha{}} | {error, enoent}.
 lookup_captcha(Id) ->
