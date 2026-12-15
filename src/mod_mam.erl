@@ -1239,6 +1239,11 @@ is_archived(Pkt, LServer) ->
 
 -spec may_enter_room(jid(), mod_muc_room:state()) -> boolean().
 may_enter_room(From,
+	       #state{config = #config{password_protected = true}} = MUCState) ->
+	% For password protected rooms, let's also restrict acces to people who
+	% are members or already in a room
+    mod_muc_room:is_occupant_or_admin(From, MUCState);
+may_enter_room(From,
 	       #state{config = #config{members_only = false}} = MUCState) ->
     mod_muc_room:get_affiliation(From, MUCState) /= outcast;
 may_enter_room(From, MUCState) ->
