@@ -194,11 +194,12 @@ connect_options(Addr, Opts, #{server_host := ServerHost}) ->
 		   inet6 ->
 		       ejabberd_option:outgoing_s2s_ipv6_address(ServerHost)
 	       end,
+    Opts1 = [{keepalive, true} | Opts],
     case BindAddr of
 	undefined ->
-	    Opts;
+	    Opts1;
 	_ ->
-	    [{ip, BindAddr} | Opts]
+	    [{ip, BindAddr} | Opts1]
     end.
 
 connect_timeout(#{server_host := ServerHost}) ->
