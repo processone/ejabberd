@@ -446,11 +446,20 @@ active1(#body{attrs = Attrs} = Req, From, State) ->
 	   {next_state, active,
 	    State1#state{receivers = Receivers}};
        RID =< State#state.prev_rid ->
-            %% TODO: do we need to check 'key' here? It seems so...
             case gb_trees:lookup(RID, State#state.responses) of
-                {value, PrevBody} ->
+                {value, {_, RespKey}} when RespKey /= Key ->
+				    ?DEBUG("Request for existing response with wrong key:~n** RequestID: ~p~n** Key: "
+					   "~p~n** To: ~p~n** State: ~p",
+					   [RID, Key, From, State]),
+					Body = #body{http_reason = <<"Session key mismatch">>,
+						attrs =
+						[{<<"type">>, <<"terminate">>},
+						 {<<"condition">>, <<"item-not-found">>}]},
+				    p1_fsm:reply(From, Body),
+                    {next_state, active, State};
+                {value, {RespBody, _}} ->
                     {next_state, active,
-                     do_reply(State, From, PrevBody, RID)};
+                     do_reply(State, From, RespBody, RID)};
                 none ->
                     State1 = drop_holding_receiver(State, RID),
                     State2 = stop_inactivity_timer(State1),
@@ -699,7 +708,7 @@ do_reply(State, From, Body, RID) ->
 		       Responses;
 		   _ -> element(3, gb_trees:take_smallest(Responses))
 		 end,
-    Responses2 = gb_trees:insert(RID, Body, Responses1),
+    Responses2 = gb_trees:insert(RID, {Body, State#state.prev_key}, Responses1),
     State#state{responses = Responses2}.
 
 bounce_receivers(State, _Reason) ->
