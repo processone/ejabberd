@@ -488,7 +488,7 @@ open_session(State, JID, _CleanStart = true) ->
 
 -spec register_session(state(), jid(), undefined | pid()) ->
                    {ok, boolean(), state()} | {error, state(), error_reason()}.
-register_session(#state{peername = IP, codec = Codec, post_auth_max_size = MaxSize} = State, JID, Parent) ->
+register_session(#state{peername = IP, codec = Codec, post_auth_max_size = MaxSize, socket = {SockMod, Sock}} = State, JID, Parent) ->
     USR = {_, S, _} = jid:tolower(JID),
     case mod_mqtt:open_session(USR) of
 	ok ->
@@ -510,6 +510,10 @@ register_session(#state{peername = IP, codec = Codec, post_auth_max_size = MaxSi
 				p1_queue:new(queue_type(S), queue_limit(S));
 			    Q1 ->
 				Q1
+			end,
+			case SockMod of
+			    mod_mqtt_ws -> mod_mqtt_ws:update_max_size(Sock, MaxSize);
+			    _ -> ok
 			end,
                     {ok, is_pid(Parent), State#state{jid = JID,
 						     codec = mqtt_codec:update_max_size(Codec, MaxSize),

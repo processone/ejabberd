@@ -24,7 +24,7 @@
 %% API
 -export([socket_handoff/3]).
 -export([start/1, start_link/1]).
--export([peername/1, setopts/2, send/2, close/1]).
+-export([peername/1, setopts/2, send/2, close/1, update_max_size/2]).
 %% gen_server callbacks
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2,
 	 terminate/2, code_change/3]).
@@ -47,8 +47,11 @@
 %%% API
 %%%===================================================================
 socket_handoff(LocalPath, Request, Opts) ->
+    MaxSize = proplists:get_value(max_payload_size, Opts, infinity),
+    PreAuthMaxSize = proplists:get_value(pre_auth_max_payload_size, Opts, MaxSize),
     ejabberd_websocket:socket_handoff(
-      LocalPath, Request, Opts, ?MODULE, fun get_human_html_xmlel/0).
+      LocalPath, Request, Opts ++ [{max_stanza_size, MaxSize}, {pre_auth_max_stanza_size, PreAuthMaxSize}],
+       ?MODULE, fun get_human_html_xmlel/0).
 
 start({#ws{http_opts = Opts}, _} = WS) ->
     ?GEN_SERVER:start(?MODULE, [WS], ejabberd_config:fsm_limit_opts(Opts)).
@@ -76,6 +79,10 @@ send({http_ws, Pid, _}, Data) ->
 -spec close(socket()) -> ok.
 close({http_ws, Pid, _}) ->
     ?GEN_SERVER:cast(Pid, close).
+
+update_max_size({http_ws, Pid, _}, MaxSize) ->
+    ?GEN_SERVER:cast(Pid, {change_limits, MaxSize}).
+    
 
 %%%===================================================================
 %%% gen_server callbacks
@@ -106,6 +113,9 @@ handle_call(Request, From, State) ->
 
 handle_cast(close, State) ->
     {stop, normal, State#state{mqtt_session = undefined}};
+handle_cast({change_limits, MaxSize}, #state{ws_pid = WsPid} = State) ->
+    WsPid ! {change_limits, MaxSize, 1},
+    {noreply, State};
 handle_cast(Request, State) ->
     ?WARNING_MSG("Unexpected cast: ~p", [Request]),
     {noreply, State}.
