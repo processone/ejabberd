@@ -43,10 +43,11 @@
 -include_lib("xmpp/include/xmpp.hrl").
 -include("translate.hrl").
 
-start(_Host, _Opts) ->
+start(Host, _Opts) ->
     ejabberd_mnesia:create(?MODULE, mod_register_ip,
 			[{ram_copies, [node()]}, {local_content, true},
 			 {attributes, [key, value]}]),
+    check_captcha_setup(Host),
     {ok, [{iq_handler, ejabberd_local, ?NS_REGISTER, process_iq},
           {iq_handler, ejabberd_sm, ?NS_REGISTER, process_iq},
           {hook, user_send_packet, user_send_packet, 50},
@@ -54,6 +55,24 @@ start(_Host, _Opts) ->
           {hook, c2s_handle_info, c2s_handle_info, 50},
           {hook, c2s_pre_auth_features, stream_feature_register, 50},
           {hook, c2s_unauthenticated_packet, c2s_unauthenticated_packet, 50}]}.
+
+%% @format-begin
+check_captcha_setup(Host) ->
+    case mod_register_opt:captcha_protected(Host) of
+        true ->
+            case ejabberd_captcha:is_feature_available() of
+                false ->
+                    ?CRITICAL_MSG("mod_register has option captcha_protected enabled for host ~s, "
+                                  "but the CAPTCHA feature is not available in the server.",
+                                  [Host]),
+                    throw({error, captcha_enabled_but_not_available});
+                true ->
+                    ok
+            end;
+        false ->
+            ok
+    end.
+%% @format-end
 
 stop(_Host) ->
     ok.
