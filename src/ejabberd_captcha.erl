@@ -152,7 +152,7 @@ create_captcha_x(SID, To, Lang, Limiter, #xdata{fields = Fs} = X) ->
     end.
 
 maybe_create_image(Limiter) ->
-    case captcha_cmd_configured() of
+    case cmd_configured() of
 	true -> create_image(Limiter);
 	false -> false
     end.
@@ -522,7 +522,7 @@ do_create_image(Key, FileName) when is_binary(FileName) ->
 	  {error, Reason}
     end.
 
-captcha_cmd_configured() ->
+cmd_configured() ->
     ejabberd_option:captcha_cmd() /= undefined.
 
 pow_configured() ->
@@ -683,30 +683,35 @@ return(Port, TRef, Result) ->
     Result.
 
 is_feature_available() ->
-    case pow_configured() andalso not captcha_cmd_configured() of
-      true -> true;
-      false ->
-	    case get_prog_name() of
-	      PathOrModule when is_binary(PathOrModule) -> true;
-	      false -> false
-	    end
-    end.
+    cmd_configured() orelse pow_configured().
 
+%% @format-begin
 check_captcha_setup() ->
-    case is_feature_available() andalso captcha_cmd_configured() of
-	true ->
-	    case create_image() of
-		{ok, _, _, _} ->
-		    true;
-		Err ->
-		    ?CRITICAL_MSG("Captcha is enabled in the option captcha_cmd, "
-				  "but it can't generate images.",
-				  []),
-		    Err
-	    end;
-	false ->
-	    pow_configured()
+    case cmd_configured() of
+        true ->
+            case create_image() of
+                {ok, _, _, _} ->
+                    true;
+                Err ->
+                    ?CRITICAL_MSG("The option captcha_cmd is configured, "
+                                  "but it can't generate images.",
+                                  []),
+                    Err
+            end;
+        false ->
+            case pow_configured() of
+                true ->
+                    ?WARNING_MSG("The option captcha_pow is enabled "
+                                 "and captcha_cmd is not configured: "
+                                 "please notice few XMPP clients support POW, "
+                                 "and in fact mod_register_web doesn't implement POW at all.",
+                                 []),
+                    true;
+                false ->
+                    false
+            end
     end.
+%% @format-end
 
 -spec lookup_captcha(binary()) -> {ok, #captcha{}} | {error, enoent}.
 lookup_captcha(Id) ->
