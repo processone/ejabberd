@@ -47,6 +47,7 @@
 	 get_room_config/4, set_room_option/3, offline_message/1, export/1,
 	 mod_options/1, remove_mam_for_user_with_peer/3, remove_mam_for_user/2,
 	 is_empty_for_user/2, is_empty_for_room/3, check_create_room/4,
+	 is_retraction_author/4,
 	 process_iq/3, store_mam_message/8, make_id/0, wrap_as_mucsub/2, select/7,
 	 is_archiving_enabled/2,
 	 get_mam_count/2,
@@ -624,6 +625,25 @@ get_origin_id(#message{} = Pkt) ->
         _ ->
             xmpp:get_id(Pkt)
     end.
+
+%% XEP-0424: only the author of a message may retract it. In a 1:1
+%% archive both directions are stored under the same bare peer, so
+%% check that the archived message was sent by the retraction's author:
+%% the archive owner for outgoing retractions, the peer for incoming ones.
+-spec is_retraction_author(xmlel() | any(), send | recv,
+			   {binary(), binary()}, jid()) -> boolean().
+is_retraction_author(#xmlel{} = El, Dir, {LUser, LServer}, Peer) ->
+    Author = case Dir of
+		 send -> {LUser, LServer, <<>>};
+		 recv -> jid:tolower(jid:remove_resource(Peer))
+	     end,
+    try jid:decode(fxml:get_tag_attr_s(<<"from">>, El)) of
+	From -> jid:tolower(jid:remove_resource(From)) == Author
+    catch _:_ ->
+	    false
+    end;
+is_retraction_author(_, _, _, _) ->
+    false.
 
 -spec mark_stored_msg(message(), jid()) -> message().
 mark_stored_msg(#message{meta = #{stanza_id := ID}} = Pkt, JID) ->

@@ -340,7 +340,7 @@ extended_fields(LServer) ->
 	    []
     end.
 
-store(Pkt, LServer, {LUser, LHost}, Type, Peer, Nick, _Dir, TS,
+store(Pkt, LServer, {LUser, LHost}, Type, Peer, Nick, Dir, TS,
       OriginID, Retract) ->
     SUser = case Type of
 		chat -> LUser;
@@ -354,18 +354,18 @@ store(Pkt, LServer, {LUser, LHost}, Type, Peer, Nick, _Dir, TS,
     Body = fxml:get_subtag_cdata(Pkt, <<"body">>),
     SType = misc:atom_to_binary(Type),
     SqlType = ejabberd_option:sql_type(LServer),
+    J1 = case Type of
+	     chat -> jid:encode({LUser, LHost, <<>>});
+	     groupchat -> SUser
+	 end,
     XML = case mod_mam_opt:compress_xml(LServer) of
 	      true ->
-		  J1 = case Type of
-			      chat -> jid:encode({LUser, LHost, <<>>});
-			      groupchat -> SUser
-			  end,
 		  xml_compress:encode(Pkt, J1, LPeer);
 	      _ ->
 		  fxml:element_to_binary(Pkt)
 	  end,
-    case Retract of
-        {true, RID} ->
+    case {Retract, Type} of
+        {{true, RID}, groupchat} ->
             ejabberd_sql:sql_query(
               LServer,
               ?SQL("delete from archive"
@@ -373,7 +373,10 @@ store(Pkt, LServer, {LUser, LHost}, Type, Peer, Nick, _Dir, TS,
                    " and %(LServer)H"
                    " and bare_peer=%(BarePeer)s"
                    " and origin_id=%(RID)s"));
-        false -> ok
+        {{true, RID}, chat} ->
+            retract_chat(LServer, SUser, J1, BarePeer, RID,
+                         Dir, {LUser, LHost}, Peer);
+        _ -> ok
     end,
     case SqlType of
         mssql -> case ejabberd_sql:sql_query(
@@ -414,6 +417,36 @@ store(Pkt, LServer, {LUser, LHost}, Type, Peer, Nick, _Dir, TS,
 		Err ->
 		    Err
 	    end
+    end.
+
+retract_chat(LServer, SUser, J1, BarePeer, RID, Dir, US, Peer) ->
+    case ejabberd_sql:sql_query(
+           LServer,
+           ?SQL("select @(timestamp)d, @(xml)s, @(peer)s from archive"
+                " where username=%(SUser)s"
+                " and %(LServer)H"
+                " and bare_peer=%(BarePeer)s"
+                " and origin_id=%(RID)s")) of
+        {selected, Rows} ->
+            lists:foreach(
+              fun({RTS, RXML, RPeer}) ->
+                      El = try xml_compress:decode(RXML, J1, RPeer)
+                           catch _:_ -> error
+                           end,
+                      case mod_mam:is_retraction_author(El, Dir, US, Peer) of
+                          true ->
+                              ejabberd_sql:sql_query(
+                                LServer,
+                                ?SQL("delete from archive"
+                                     " where username=%(SUser)s"
+                                     " and %(LServer)H"
+                                     " and timestamp=%(RTS)d"));
+                          false ->
+                              ok
+                      end
+              end, Rows);
+        _ ->
+            ok
     end.
 
 write_prefs(LUser, _LServer, #archive_prefs{default = Default,

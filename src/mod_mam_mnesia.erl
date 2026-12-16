@@ -228,7 +228,7 @@ additional_namespaces(_) ->
 extended_fields(_) ->
     [].
 
-store(Pkt, _, {LUser, LServer}, Type, Peer, Nick, _Dir, TS,
+store(Pkt, _, {LUser, LServer}, Type, Peer, Nick, Dir, TS,
       OriginID, Retract) ->
     case Retract of
         {true, RID} ->
@@ -246,7 +246,15 @@ store(Pkt, _, {LUser, LServer}, Type, Peer, Nick, _Dir, TS,
                                             Peer1 == {PUser, PServer, <<>>},
                                             OriginID1 == RID -> Msg
                                  end)),
-                      lists:foreach(fun mnesia:delete_object/1, Msgs)
+                      Msgs1 = case Type of
+                                  chat ->
+                                      [M || #archive_msg{packet = P} = M <- Msgs,
+                                            mod_mam:is_retraction_author(
+                                              P, Dir, {LUser, LServer}, Peer)];
+                                  groupchat ->
+                                      Msgs
+                              end,
+                      lists:foreach(fun mnesia:delete_object/1, Msgs1)
               end);
         false -> ok
     end,

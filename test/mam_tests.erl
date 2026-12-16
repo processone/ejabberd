@@ -228,6 +228,7 @@ master_slave_cases() ->
       master_slave_test(query_rsm_max),
       master_slave_test(query_rsm_after),
       master_slave_test(query_rsm_before),
+      master_slave_test(retract_by_peer),
       master_slave_test(muc),
       master_slave_test(mucsub),
       master_slave_test(mucsub_from_muc),
@@ -397,6 +398,68 @@ query_rsm_before_slave(Config) ->
     recv_messages(Config, lists:seq(1, 5)),
     query_rsm_before(Config, Peer, MyJID),
     clean(disconnect(Config)).
+
+%% Regression test for GHSA-ww3p-359h-2f6m: a XEP-0424 retraction sent by
+%% a peer must not delete messages authored by the archive owner.
+retract_by_peer_master(Config) ->
+    Peer = ?config(peer, Config),
+    ok = set_default(Config, always),
+    #presence{} = send_recv(Config, #presence{}),
+    wait_for_peer(Config),
+    ct:comment("Sending messages to peer"),
+    send(Config, #message{id = <<"victim-o1">>, to = Peer, type = chat,
+			  body = xmpp:mk_text(<<"with origin-id">>),
+			  sub_els = [#origin_id{id = <<"victim-o1">>}]}),
+    send(Config, #message{id = <<"victim-i2">>, to = Peer, type = chat,
+			  body = xmpp:mk_text(<<"without origin-id">>)}),
+    send(Config, #message{id = <<"victim-o3">>, to = Peer, type = chat,
+			  body = xmpp:mk_text(<<"control">>),
+			  sub_els = [#origin_id{id = <<"victim-o3">>}]}),
+    ct:comment("Receiving peer's retractions"),
+    #message{id = <<"peer-r1">>} = recv_message(Config),
+    #message{id = <<"peer-r2">>} = recv_message(Config),
+    ct:comment("Checking that our own messages are still archived"),
+    ?match([<<"victim-o1">>, <<"victim-i2">>, <<"victim-o3">>,
+	    <<"peer-r1">>, <<"peer-r2">>],
+	   archived_message_ids(Config)),
+    put_event(Config, done),
+    clean(disconnect(Config)).
+
+retract_by_peer_slave(Config) ->
+    Peer = ?config(peer, Config),
+    ok = set_default(Config, always),
+    #presence{} = send_recv(Config, #presence{}),
+    wait_for_peer(Config),
+    #message{id = <<"victim-o1">>} = recv_message(Config),
+    #message{id = <<"victim-i2">>} = recv_message(Config),
+    #message{id = <<"victim-o3">>} = recv_message(Config),
+    ct:comment("Retracting messages we did not author"),
+    lists:foreach(
+      fun({RId, Target}) ->
+	      send(Config, #message{id = RId, to = Peer, type = chat,
+				    body = xmpp:mk_text(<<"retracted">>),
+				    sub_els = [#message_retract{id = Target},
+					       #origin_id{id = RId}]})
+      end, [{<<"peer-r1">>, <<"victim-o1">>},
+	    {<<"peer-r2">>, <<"victim-i2">>}]),
+    done = get_event(Config),
+    clean(disconnect(Config)).
+
+archived_message_ids(Config) ->
+    QID = p1_rand:get_string(),
+    I = send(Config, #iq{type = set,
+			 sub_els = [#mam_query{xmlns = ?NS_MAM_2, id = QID}]}),
+    archived_message_ids(Config, I, QID, []).
+
+archived_message_ids(Config, I, QID, Acc) ->
+    case suite:recv(Config) of
+	#message{sub_els = [#mam_result{queryid = QID,
+					sub_els = [#forwarded{sub_els = [El]}]}]} ->
+	    #message{id = Id} = xmpp:decode(El),
+	    archived_message_ids(Config, I, QID, [Id | Acc]);
+	#iq{type = result, id = I} ->
+	    lists:reverse(Acc)
+    end.
 
 muc_master(Config) ->
     Room = muc_room_jid(Config),
