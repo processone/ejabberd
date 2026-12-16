@@ -644,37 +644,65 @@ web_menu_system(Result, #request{host = Host}, _Level) ->
 %%
 %%----------------------------------------------------------------------
 
+%% @format-begin
+
 mod_options(_) ->
     [].
 
 mod_doc() ->
     #{desc =>
-          [?T("This module provides a web page where users can:"), "",
-           ?T("- Register a new account on the server."), "",
-           ?T("- Change the password from an existing account on the server."), "",
-           ?T("- Unregister an existing account on the server."), "",
-	   ?T("This module supports _`basic.md#captcha|CAPTCHA`_ "
-              "to register a new account. "
-	      "To enable this feature, configure the "
-              "top-level _`captcha_cmd`_ and "
-	      "top-level _`captcha_url`_ options."), "",
-	   ?T("As an example usage, the users of the host 'localhost' can "
-	      "visit the page: 'https://localhost:5280/register/' It is "
-	      "important to include the last / character in the URL, "
-	      "otherwise the subpages URL will be incorrect."), "",
+          [?T("This module provides a web page where users can:"),
+           "",
+           ?T("- Register a new account on the server."),
+           "",
+           ?T("- Change the password from an existing account on the server."),
+           "",
+           ?T("- Unregister an existing account on the server."),
+           "",
            ?T("This module is enabled in 'listen' -> 'ejabberd_http' -> "
-              "_`listen-options.md#request_handlers|request_handlers`_."), "",
-           ?T("There is no need to enable this module in 'modules', "
-              "but it adds a link to the register page in WebAdmin menu."),
+              "_`listen-options.md#request_handlers|request_handlers`_."),
+           "",
+           ?T("There is no need to add this module to 'modules'; "
+              "and if it is added, then it shows a link in the WebAdmin menu."),
+           "",
            ?T("The module depends on _`mod_register`_ where all the "
-              "configuration is performed.")],
-     example =>
-         ["listen:",
-          "  -",
-          "    port: 5280",
-          "    module: ejabberd_http",
-          "    request_handlers:",
-          "      /register: mod_register_web",
-          "",
-          "modules:",
-          "  mod_register: {}"]}.
+              "configuration is performed."),
+           "",
+           ?T("This module supports _`basic.md#captcha|CAPTCHA`_ "
+              "to register a new account. "
+              "To enable this feature, configure the "
+              "top-level options _`captcha_cmd`_ and _`captcha_url`_, "
+              "and enable _`mod_register`_ option 'captcha_protected'. "
+              "Please notice this module does not support _`captcha_pow`_.")],
+      example =>
+          [{?T("Enable the module as a HTTP request handler. "
+               "The users of the host 'localhost' can "
+               "visit the page: 'https://localhost:5280/register/' It is "
+               "important to include the last / character in the URL, "
+               "otherwise the subpages URL will be incorrect."),
+            ["listen:",
+             "  -",
+             "    port: 5280",
+             "    module: ejabberd_http",
+             "    request_handlers:",
+             "      /register: mod_register_web",
+             "",
+             "modules:",
+             "  mod_register: {}"]},
+           {?T("Configure a CAPTCHA script, set web in HTTPS, enable captcha in mod_register, "
+               "enable mod_register_web to show a link in WebAdmin:"),
+            ["captcha_cmd: \"/home/ejabberd/scripts/captcha.sh\"",
+             "captcha_url: auto",
+             "listen:",
+             "  -",
+             "    port: 5443",
+             "    module: ejabberd_http",
+             "    tls: true",
+             "    request_handlers:",
+             "      /captcha: ejabberd_captcha",
+             "      /register: mod_register_web",
+             "",
+             "modules:",
+             "  mod_register:",
+             "    captcha_protected: true",
+             "  mod_register_web: {}"]}]}.
