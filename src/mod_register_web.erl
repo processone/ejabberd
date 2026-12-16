@@ -216,7 +216,7 @@ index_page(Lang) ->
 %%%----------------------------------------------------------------------
 
 form_new_get(Host, Lang, IP) ->
-    try build_captcha_li_list(Lang, IP) of
+    try build_captcha_li_list(Host, Lang, IP) of
 	CaptchaEls ->
 	    form_new_get2(Host, Lang, CaptchaEls)
 	catch
@@ -328,10 +328,10 @@ get_register_parameters(Q) ->
 	       <<"id">>, <<"key">>]).
 
 form_new_post(Username, Host, Password, {false, false}, Ip) ->
-	case ejabberd_option:captcha_cmd() /= undefined of
+	case captcha_enabled(Host) of
 		true ->
 			{error, captcha_not_valid};
-		_ ->
+		false ->
 		    register_account(Username, Host, Password, Ip)
 	end;
 form_new_post(Username, Host, Password, {Id, Key}, Ip) ->
@@ -346,8 +346,27 @@ form_new_post(Username, Host, Password, {Id, Key}, Ip) ->
 %%% Formulary Captcha support for new GET/POST
 %%%----------------------------------------------------------------------
 
-build_captcha_li_list(Lang, IP) ->
-    case ejabberd_option:captcha_cmd() /= undefined of
+%% @format-begin
+captcha_enabled(Host) ->
+    case mod_register_opt:captcha_protected(Host) of
+        true ->
+            case ejabberd_option:captcha_cmd() of
+                undefined ->
+                    ?CRITICAL_MSG("mod_register has option captcha_protected enabled for host ~s, "
+                                  "but captcha_cmd is not configured, "
+                                  "and mod_register_web needs it to generate CAPTCHA images.",
+                                  [Host]),
+                    throw({error, captcha_enabled_but_missing_captcha_cmd});
+                _ ->
+                    true
+            end;
+        false ->
+            false
+    end.
+%% @format-end
+
+build_captcha_li_list(Host, Lang, IP) ->
+    case captcha_enabled(Host) of
       true -> build_captcha_li_list2(Lang, IP);
       false -> []
     end.
