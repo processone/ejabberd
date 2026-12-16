@@ -168,7 +168,7 @@ remove_user(User, Server) ->
 -spec set_invitee(fun(() -> OkOrError), binary(), binary(), binary(), binary()) ->
                      OkOrError | {error, conflict}
     when OkOrError :: ok | {error, term()}.
-set_invitee(F, _Host, Token, Invitee, AccountName) ->
+set_invitee(Fun, Host, Token, Invitee, AccountName) ->
     Transaction =
         fun() ->
            case hd(mnesia:read(invite_token, Token)) of
@@ -180,24 +180,28 @@ set_invitee(F, _Host, Token, Invitee, AccountName) ->
                                andalso OAccountName =/= <<>>
                                andalso AccountName =/= <<>> ->
                    {error, conflict};
-               #invite_token{} = Invite ->
-                   case F() of
-                       ok ->
-                           case AccountName of
-                               <<>> ->
-                                   ok = mnesia:write(Invite#invite_token{invitee = Invitee});
-                               _ ->
-                                   ok =
-                                       mnesia:write(Invite#invite_token{invitee = Invitee,
-                                                                        account_name = AccountName})
-                           end;
-                       {error, _Res} = Error ->
-                           Error
-                   end
+               #invite_token{inviter = {_, Host}} = Invite ->
+                   case AccountName of
+                       <<>> ->
+                           ok = mnesia:write(Invite#invite_token{invitee = Invitee});
+                       _ ->
+                           ok =
+                               mnesia:write(Invite#invite_token{invitee = Invitee,
+                                                                account_name = AccountName})
+                   end,
+                   ok = Fun()
            end
         end,
-    {atomic, Res} = mnesia:transaction(Transaction),
-    Res.
+    case transaction(Host, Transaction) of
+        {atomic, Res} ->
+            Res;
+        %% different versions of erlang return different results
+        %% https://github.com/erlang/otp/issues/10967
+        {aborted, {badmatch, {error, _Res} = Error}} ->
+            Error;
+        {aborted, {{badmatch, {error, _Res} = Error}, _}} ->
+            Error
+    end.
 
 transaction(_Host, Fun) ->
     mnesia:transaction(Fun).
