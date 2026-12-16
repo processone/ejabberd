@@ -42,6 +42,7 @@
 	 is_feature_available/0, create_captcha_x/5,
 	 host_up/1, host_down/1,
 	 config_reloaded/0, process_iq/1]).
+-export([build_pow_html/2, check_captcha_counter/2, html_output/3]).
 
 -ifdef(TEST).
 -export([verify_pow/3, pow_label/1, insert_pow_challenge/3]).
@@ -54,6 +55,9 @@
 
 -define(CAPTCHA_LIFETIME, 120000).
 -define(LIMIT_PERIOD, 60*1000*1000).
+%% The script element build_pow_html/2 leaves in a page; html_output/3
+%% puts the solver in its place.
+-define(POW_MARK, <<"/*pow*/">>).
 
 -type image_error() :: efbig | enodata | limit | malformed_image | timeout.
 -type priority() :: neg_integer().
@@ -107,15 +111,23 @@ create_captcha(SID, From, To, Lang, Limiter, Args) ->
 	    Fs = captcha_form:encode(
 		   [{from, To}, {challenge, Id}, {sid, SID} | ChallengeFields],
 		   Lang, [challenge]),
-	    X = #xdata{type = form, fields = Fs},
+	    PowInstr = case Pow of
+			   N when is_integer(N), N >= 1 -> pow_instructions(Id, Lang);
+			   _ -> []
+		       end,
+	    X = #xdata{type = form, fields = Fs, instructions = PowInstr},
 	    Captcha = #xcaptcha{xdata = X},
 	    {BodyString, OOB} =
-		case Key of
-		    undefined ->
+		case {Key, pow_page_url(Id)} of
+		    {undefined, undefined} ->
 			{{?T("Your subscription request and/or messages to ~s have been blocked. "
 			     "To unblock your subscription request, solve the proof of work "
 			     "in this message"), [JID]},
 			 []};
+		    {undefined, URL} ->
+			{{?T("Your subscription request and/or messages to ~s have been blocked. "
+			     "To unblock your subscription request, visit ~s"), [JID, URL]},
+			 [#oob_x{url = URL}]};
 		    _ ->
 			{{?T("Your subscription request and/or messages to ~s have been blocked. "
 			     "To unblock your subscription request, visit ~s"), [JID, get_url(Id)]},
@@ -143,7 +155,12 @@ create_captcha_x(SID, To, Lang, Limiter, #xdata{fields = Fs} = X) ->
 	    [H | T] = captcha_form:encode(
 			[{from, To}, {challenge, Id}, {sid, SID} | ChallengeFields],
 			Lang, [challenge]),
-	    Captcha = X#xdata{type = form, fields = [H | Fs ++ T]},
+	    PowInstr = case PowState of
+			   undefined -> [];
+			   _ -> pow_instructions(Id, Lang)
+		       end,
+	    Captcha = X#xdata{type = form, fields = [H | Fs ++ T],
+			      instructions = X#xdata.instructions ++ PowInstr},
 	    Tref = erlang:send_after(?CAPTCHA_LIFETIME, ?MODULE, {remove_id, Id}),
 	    ets:insert(captcha, #captcha{id = Id, key = Key, tref = Tref, pow = PowState}),
 	    {ok, [Captcha | ExtraEls]};
@@ -239,6 +256,177 @@ build_captcha_html(Id, Lang) ->
       _ -> captcha_not_found
     end.
 
+%% The proof of work of a challenge solved in a web browser: the elements
+%% of a form (to be sent by html_output/3), whose script finds the counter
+%% the in-band answer would carry, hex(sha256(Prefix ++ Counter)) ending
+%% with the label, and fills the form's field "counter" with it; the form
+%% is sent when the user submits it (and only once the counter is found).
+-spec build_pow_html(binary(), binary()) -> captcha_not_found | {ok, [xmlel()]}.
+build_pow_html(Id, Lang) ->
+    case lookup_captcha(Id) of
+	{ok, #captcha{pow = {Prefix, Label}}} ->
+	    {ok, pow_els(Id, Prefix, Label, Lang, <<"wait">>, false)};
+	_ ->
+	    captcha_not_found
+    end.
+
+pow_els(Id, Prefix, Label, Lang, Submit, Send) ->
+    T = fun(Text) -> translate:translate(Lang, Text) end,
+    Input = fun(Attrs) ->
+		    #xmlel{name = <<"input">>,
+			   attrs = [{<<"type">>, <<"hidden">>} | Attrs]}
+	    end,
+    P = fun(Attrs, Text) ->
+		#xmlel{name = <<"p">>, attrs = Attrs, children = [{xmlcdata, Text}]}
+	end,
+    %% A challenge's page shows the answer, to be entered in the field the
+    %% client shows for it (the client answers then, and its join goes on
+    %% as it expects); a challenge that calls something back can be
+    %% answered from the page too, for a client that shows no field.
+    Show = case Submit of
+	       <<"show">> ->
+		   Help = case Send of
+			      true ->
+				  ?T("Enter the answer in the field your client shows for "
+				     "this challenge, or, if it shows none, send it from here.");
+			      false ->
+				  ?T("Enter the answer in the field your client shows for "
+				     "this challenge.")
+			  end,
+		   [P([], T(Help)),
+		    #xmlel{name = <<"input">>,
+			   attrs = [{<<"type">>, <<"text">>}, {<<"id">>, <<"pow-answer">>},
+				    {<<"readonly">>, <<"readonly">>}, {<<"hidden">>, <<"hidden">>},
+				    {<<"size">>, <<"40">>}, {<<"value">>, <<>>}]},
+		    #xmlel{name = <<"button">>,
+			   attrs = [{<<"type">>, <<"button">>}, {<<"id">>, <<"pow-copy">>},
+				    {<<"hidden">>, <<"hidden">>}],
+			   children = [{xmlcdata, T(?T("Copy"))}]}
+		    | [#xmlel{name = <<"input">>,
+			      attrs = [{<<"type">>, <<"submit">>}, {<<"id">>, <<"pow-send">>},
+				       {<<"disabled">>, <<"disabled">>},
+				       {<<"value">>, T(?T("Send"))}]} || Send]];
+	       _ ->
+		   []
+	   end,
+    [#xmlel{name = <<"div">>,
+	    attrs = [{<<"id">>, <<"pow">>},
+		     {<<"data-prefix">>, Prefix},
+		     {<<"data-label">>, Label},
+		     {<<"data-submit">>, Submit},
+		     {<<"data-working">>,
+		      T(?T("Your browser is solving a proof of work. Keep this page open."))},
+		     {<<"data-wait">>,
+		      T(?T("The form is sent once the proof of work is solved."))},
+		     {<<"data-solved">>, T(?T("The proof of work is solved."))},
+		     {<<"data-copied">>, T(?T("The answer is copied."))},
+		     {<<"data-failed">>,
+		      T(?T("This browser cannot solve the proof of work."))}],
+	    children =
+		[P([{<<"id">>, <<"pow-status">>}],
+		   T(?T("This page needs JavaScript to solve the proof of work."))),
+		 #xmlel{name = <<"progress">>, attrs = [{<<"id">>, <<"pow-progress">>}],
+			children = [{xmlcdata, <<>>}]}
+		 | Show] ++
+		[Input([{<<"name">>, <<"id">>}, {<<"value">>, Id}]),
+		 Input([{<<"name">>, <<"counter">>}, {<<"id">>, <<"pow-counter">>},
+			{<<"value">>, <<>>}])]},
+     #xmlel{name = <<"script">>, children = [{xmlcdata, ?POW_MARK}]}].
+
+pow_page(Id, Prefix, Label, Lang, ImgEls, Send) ->
+    Form = #xmlel{name = <<"form">>,
+		  attrs = [{<<"action">>, Id}, {<<"name">>, <<"pow">>},
+			   {<<"method">>, <<"POST">>}],
+		  children = pow_els(Id, Prefix, Label, Lang, <<"show">>, Send)},
+    Head = [#xmlel{name = <<"meta">>,
+		   attrs = [{<<"name">>, <<"viewport">>},
+			    {<<"content">>, <<"width=device-width, initial-scale=1">>}]},
+	    #xmlel{name = <<"title">>,
+		   children = [{xmlcdata, translate:translate(Lang, ?T("CAPTCHA"))}]}],
+    Div = #xmlel{name = <<"div">>, attrs = [{<<"align">>, <<"center">>}],
+		 children = ImgEls ++ [Form]},
+    html_output(200, [], ejabberd_web:make_xhtml(Head, [Div])).
+
+%% An HTTP answer of an XHTML page; one holding build_pow_html/2's form gets
+%% the solver in its script element and is sent as text/html with a
+%% Content-Security-Policy that lets nothing else run: no other script, no
+%% eval, nothing loaded but the CAPTCHA's own image, forms sent nowhere but
+%% to this server.
+-spec html_output(integer(), [{binary(), binary()}], xmlel()) ->
+			 {integer(), [{binary(), binary()}], xmlel() | binary()}.
+html_output(Status, Headers, XHTML) ->
+    Html = fxml:element_to_binary(XHTML),
+    case binary:split(Html, <<"<script>", ?POW_MARK/binary, "</script>">>) of
+	[Before, After] ->
+	    Script = pow_script(),
+	    Hash = base64:encode(crypto:hash(sha256, Script)),
+	    Origin = case web_origin() of
+			 undefined -> <<>>;
+			 O -> <<" ", O/binary>>
+		     end,
+	    CSP = <<"default-src 'none'; script-src 'sha256-", Hash/binary, "'; "
+		    "style-src 'self' 'unsafe-inline'; img-src 'self'", Origin/binary, "; "
+		    "form-action 'self'", Origin/binary, "; base-uri 'none'; "
+		    "frame-ancestors 'none'">>,
+	    {Status,
+	     [{<<"Content-Type">>, <<"text/html; charset=utf-8">>},
+	      {<<"Content-Security-Policy">>, CSP},
+	      {<<"Cache-Control">>, <<"no-store">>},
+	      {<<"Referrer-Policy">>, <<"no-referrer">>},
+	      {<<"X-Content-Type-Options">>, <<"nosniff">>}
+	      | [H || {N, _} = H <- Headers, N /= <<"Content-Type">>]],
+	     <<"<!DOCTYPE html>\n", Before/binary, "<script>", Script/binary, "</script>",
+	       After/binary>>};
+	[_] ->
+	    {Status, Headers, XHTML}
+    end.
+
+%% The scheme, host and port of the CAPTCHA's URL, when they are known.
+web_origin() ->
+    try uri_string:parse(get_url(<<>>)) of
+	#{scheme := Scheme, host := Host} = U ->
+	    Port = case U of
+		       #{port := P} -> <<":", (integer_to_binary(P))/binary>>;
+		       _ -> <<>>
+		   end,
+	    <<Scheme/binary, "://", Host/binary, Port/binary>>;
+	_ ->
+	    undefined
+    catch _:_ ->
+	    undefined
+    end.
+
+%% The form's instructions naming the challenge's page, for a client that
+%% shows the form (its fields, the proof of work's as a text field) but can
+%% neither solve it nor shows the message's body or OOB.
+-spec pow_instructions(binary(), binary()) -> [binary()].
+pow_instructions(Id, Lang) ->
+    case pow_page_url(Id) of
+	undefined ->
+	    [];
+	URL ->
+	    [str:translate_and_format(
+	       Lang, ?T("If your client cannot solve the proof of work, open ~s "
+			"and enter the answer it shows."), [URL])]
+    end.
+
+%% The URL of a challenge's web page, when a challenge with the proof of
+%% work alone can send the user to one: captcha_url names it, or (auto) a
+%% listener serves ejabberd_captcha.
+-spec pow_page_url(binary()) -> binary() | undefined.
+pow_page_url(Id) ->
+    case ejabberd_option:captcha_url() of
+	auto ->
+	    case get_url() of
+		undefined -> undefined;
+		_ -> get_url(Id)
+	    end;
+	undefined ->
+	    undefined;
+	_ ->
+	    get_url(Id)
+    end.
+
 -spec process_reply(xmpp_element()) -> ok | {error, bad_match | not_found | malformed}.
 
 process_reply(#xdata{fields = Fields} = X) ->
@@ -317,20 +505,29 @@ process_iq(#iq{lang = Lang} = IQ) ->
 process(_Handlers,
 	#request{method = 'GET', lang = Lang,
 		 path = [_, Id]}) ->
-    case build_captcha_html(Id, Lang) of
-      {FormEl, _} ->
-	  Form = #xmlel{name = <<"div">>,
-			attrs = [{<<"align">>, <<"center">>}],
-			children = [FormEl]},
-	  ejabberd_web:make_xhtml([Form]);
-      captcha_not_found -> ejabberd_web:error(not_found)
+    case lookup_captcha(Id) of
+      {ok, #captcha{key = Key, pow = {Prefix, Label}, pid = Pid, args = Args}} ->
+	  ImgEls = case Key /= undefined andalso build_captcha_html(Id, Lang) of
+		       {ImgForm, _} -> [ImgForm];
+		       _ -> []
+		   end,
+	  pow_page(Id, Prefix, Label, Lang, ImgEls, is_pid(Pid) orelse is_function(Args));
+      _ ->
+	  case build_captcha_html(Id, Lang) of
+	    {FormEl, _} ->
+		Form = #xmlel{name = <<"div">>,
+			      attrs = [{<<"align">>, <<"center">>}],
+			      children = [FormEl]},
+		ejabberd_web:make_xhtml([Form]);
+	    captcha_not_found -> ejabberd_web:error(not_found)
+	  end
     end;
 process(_Handlers,
 	#request{method = 'GET', path = [_, Id, <<"image">>],
 		 ip = IP}) ->
     {Addr, _Port} = IP,
     case lookup_captcha(Id) of
-      {ok, #captcha{key = Key}} ->
+      {ok, #captcha{key = Key}} when Key /= undefined ->
 	  case create_image(Addr, Key) of
 	    {ok, Type, Key2, Img} ->
 		update_captcha_key(Id, Key, Key2),
@@ -347,8 +544,14 @@ process(_Handlers,
 process(_Handlers,
 	#request{method = 'POST', q = Q, lang = Lang,
 		 path = [_, Id]}) ->
-    ProvidedKey = proplists:get_value(<<"key">>, Q, none),
-    case check_captcha(Id, ProvidedKey) of
+    Result = case lists:keyfind(<<"counter">>, 1, Q) of
+		 {_, Counter} ->
+		     check_captcha_counter(Id, Counter);
+		 false ->
+		     ProvidedKey = proplists:get_value(<<"key">>, Q, none),
+		     check_captcha(Id, ProvidedKey)
+	     end,
+    case Result of
       captcha_valid ->
 	  Form = #xmlel{name = <<"p">>, attrs = [],
 			children =
@@ -565,7 +768,7 @@ get_url(Str) ->
     case ejabberd_option:captcha_url() of
 	auto ->
             URL = get_url(),
-            <<URL/binary, $/, Str/binary>>;
+            <<(str:strip(URL, right, $/))/binary, $/, Str/binary>>;
 	undefined ->
 	    URL = parse_captcha_host(),
 	    <<URL/binary, "/captcha/", Str/binary>>;
@@ -735,6 +938,21 @@ check_captcha(Id, ProvidedKey) ->
 	    captcha_not_found
     end.
 
+%% The counter a web page found (build_pow_html/2): the answer is the
+%% challenge's prefix and the counter, as in band (process_pow_reply/1).
+-spec check_captcha_counter(binary(), binary()) -> captcha_not_found |
+						 captcha_valid |
+						 captcha_non_valid.
+check_captcha_counter(Id, Counter) when is_binary(Id), is_binary(Counter) ->
+    case lookup_captcha(Id) of
+	{ok, #captcha{pow = {Prefix, _}}} ->
+	    check_captcha_pow(Id, <<Prefix/binary, Counter/binary>>);
+	_ ->
+	    captcha_not_found
+    end;
+check_captcha_counter(_, _) ->
+    captcha_not_found.
+
 check_captcha_pow(Id, Solution) when is_binary(Id), is_binary(Solution) ->
     case lookup_captcha(Id) of
 	{ok, #captcha{pow = {Prefix, Label}, pid = Pid, args = Args, tref = Tref}} ->
@@ -800,6 +1018,177 @@ callback(_, _, _) ->
 -spec now_priority() -> priority().
 now_priority() ->
     -erlang:system_time(microsecond).
+
+%% The solver build_pow_html/2's pages run (html_output/3): SHA-256 in
+%% plain JavaScript, a midstate for the prefix's whole blocks, in slices that
+%% leave the page responsive; the counter it finds is checked once more with
+%% WebCrypto where the page has it (a secure context) before it is sent.
+pow_script() ->
+    <<
+      "(function () {\n"
+      "  'use strict';\n"
+      "  var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,\n"
+      "           0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n"
+      "           0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,\n"
+      "           0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n"
+      "           0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,\n"
+      "           0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n"
+      "           0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,\n"
+      "           0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];\n"
+      "  var W = new Int32Array(64);\n"
+      "  var IV = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n"
+      "\n"
+      "  // One SHA-256 compression of the 64 bytes of buf at off into h.\n"
+      "  function block(h, buf, off) {\n"
+      "    var i, t1, t2, x, y;\n"
+      "    for (i = 0; i !== 16; i++) {\n"
+      "      x = off + i * 4;\n"
+      "      W[i] = (buf[x] << 24) | (buf[x + 1] << 16) | (buf[x + 2] << 8) | buf[x + 3];\n"
+      "    }\n"
+      "    for (i = 16; i !== 64; i++) {\n"
+      "      x = W[i - 15]; y = W[i - 2];\n"
+      "      W[i] = ((((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) + W[i - 16] +\n"
+      "              (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10)) + W[i - 7]) | 0;\n"
+      "    }\n"
+      "    var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], k = h[7];\n"
+      "    for (i = 0; i !== 64; i++) {\n"
+      "      t1 = (k + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) +\n"
+      "            (g ^ (e & (f ^ g))) + K[i] + W[i]) | 0;\n"
+      "      t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) +\n"
+      "            ((a & b) | (c & (a | b)))) | 0;\n"
+      "      k = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n"
+      "    }\n"
+      "    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;\n"
+      "    h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + k) | 0;\n"
+      "  }\n"
+      "\n"
+      "  function hex(bytes) {\n"
+      "    var s = '', i;\n"
+      "    for (i = 0; i !== bytes.length; i++) s += (bytes[i] + 256).toString(16).slice(1);\n"
+      "    return s;\n"
+      "  }\n"
+      "\n"
+      "  function start() {\n"
+      "    var out = document.getElementById('pow-counter');\n"
+      "    var box = document.getElementById('pow');\n"
+      "    if (!out || !box) return;\n"
+      "    var form = out.form;\n"
+      "    var status = document.getElementById('pow-status');\n"
+      "    var bar = document.getElementById('pow-progress');\n"
+      "    var text = box.getAttribute('data-prefix');\n"
+      "    var label = box.getAttribute('data-label').toLowerCase();\n"
+      "    // data-submit: 'wait', the form is sent once solved (mod_register_web's);\n"
+      "    // 'show', the answer is shown to be copied into the client's own field\n"
+      "    // and the form waits for its button (a challenge's page).\n"
+      "    var show = box.getAttribute('data-submit') === 'show';\n"
+      "    var answer = document.getElementById('pow-answer');\n"
+      "    var copy = document.getElementById('pow-copy');\n"
+      "    var send = document.getElementById('pow-send');\n"
+      "    var say = function (what) { status.textContent = box.getAttribute(what); };\n"
+      "    if (!/^[0-9a-f]{1,64}$/.test(label) || typeof TextEncoder === 'undefined') { say('data-failed'); return; }\n"
+      "    var prefix = new TextEncoder().encode(text);\n"
+      "    // The 64-byte blocks of the prefix alone are hashed once (the midstate);\n"
+      "    // each try hashes the rest of the prefix, the counter's digits and the padding.\n"
+      "    var full = prefix.length - prefix.length % 64;\n"
+      "    var mid = new Int32Array(IV);\n"
+      "    for (var o = 0; o !== full; o += 64) block(mid, prefix, o);\n"
+      "    var tail = prefix.subarray(full);\n"
+      "    var buf = new Uint8Array(128);\n"
+      "    var h = new Int32Array(8);\n"
+      "    // The label as the trailing nibbles of h[7], h[6], ...\n"
+      "    var words = [];\n"
+      "    for (var n = label.length, w = 7; n > 0; n -= 8, w--) {\n"
+      "      var take = Math.min(8, n);\n"
+      "      words.push([w, take === 8 ? -1 : (1 << (take * 4)) - 1,\n"
+      "                  parseInt(label.slice(n - take, n), 16) | 0]);\n"
+      "    }\n"
+      "    var expected = Math.pow(16, label.length);\n"
+      "    if (bar) bar.max = expected;\n"
+      "    var counter = 0, solved = null, wanted = false, slice = 4096;\n"
+      "\n"
+      "    function tries(c) {\n"
+      "      var digits = String(c), len = tail.length, i, total;\n"
+      "      buf.fill(0);\n"
+      "      buf.set(tail);\n"
+      "      for (i = 0; i !== digits.length; i++) buf[len++] = digits.charCodeAt(i);\n"
+      "      buf[len] = 0x80;\n"
+      "      total = len + 9 > 64 ? 128 : 64;\n"
+      "      var bits = (full + len) * 8;\n"
+      "      buf[total - 4] = bits >>> 24; buf[total - 3] = bits >>> 16;\n"
+      "      buf[total - 2] = bits >>> 8; buf[total - 1] = bits;\n"
+      "      h.set(mid);\n"
+      "      for (i = 0; i !== total; i += 64) block(h, buf, i);\n"
+      "      for (i = 0; i !== words.length; i++) {\n"
+      "        var t = words[i];\n"
+      "        if ((h[t[0]] & t[1]) !== t[2]) return false;\n"
+      "      }\n"
+      "      return true;\n"
+      "    }\n"
+      "\n"
+      "    function done(c) {\n"
+      "      solved = String(c);\n"
+      "      out.value = solved;\n"
+      "      if (bar) bar.value = bar.max;\n"
+      "      say('data-solved');\n"
+      "      if (show) {\n"
+      "        answer.value = text + solved;\n"
+      "        answer.hidden = false;\n"
+      "        copy.hidden = false;\n"
+      "        if (send) send.disabled = false;\n"
+      "        answer.focus();\n"
+      "        answer.select();\n"
+      "      } else if (wanted) {\n"
+      "        form.submit();\n"
+      "      }\n"
+      "    }\n"
+      "\n"
+      "    // The solution is checked once more by the browser's own SHA-256 where it\n"
+      "    // has one (WebCrypto, in a secure context) before it is sent.\n"
+      "    function found(c) {\n"
+      "      var subtle = window.crypto && window.crypto.subtle;\n"
+      "      if (!subtle) { done(c); return; }\n"
+      "      var all = new TextEncoder().encode(text + String(c));\n"
+      "      subtle.digest('SHA-256', all).then(function (d) {\n"
+      "        var x = hex(new Uint8Array(d));\n"
+      "        if (x.slice(x.length - label.length) === label) done(c); else say('data-failed');\n"
+      "      }, function () { done(c); });\n"
+      "    }\n"
+      "\n"
+      "    // Slices of about 50 ms, yielding through a message port (a timer is\n"
+      "    // slowed down in a tab in the background).\n"
+      "    var chan = new MessageChannel();\n"
+      "    chan.port1.onmessage = function () {\n"
+      "      var t0 = Date.now(), end = counter + slice;\n"
+      "      for (; counter !== end; counter++) {\n"
+      "        if (tries(counter)) { found(counter); return; }\n"
+      "      }\n"
+      "      var dt = Date.now() - t0;\n"
+      "      if (dt < 25) slice *= 2; else if (dt > 100 && slice > 1024) slice /= 2;\n"
+      "      if (bar) bar.value = Math.min(counter, expected * 0.99);\n"
+      "      chan.port2.postMessage(0);\n"
+      "    };\n"
+      "    if (copy) copy.addEventListener('click', function () {\n"
+      "      answer.select();\n"
+      "      var ok = function () { say('data-copied'); };\n"
+      "      if (navigator.clipboard && window.isSecureContext) {\n"
+      "        navigator.clipboard.writeText(answer.value).then(ok, function () {\n"
+      "          if (document.execCommand('copy')) ok();\n"
+      "        });\n"
+      "      } else if (document.execCommand('copy')) {\n"
+      "        ok();\n"
+      "      }\n"
+      "    });\n"
+      "    form.addEventListener('submit', function (ev) {\n"
+      "      if (solved === null) { ev.preventDefault(); wanted = true; say('data-wait'); }\n"
+      "    });\n"
+      "    say('data-working');\n"
+      "    chan.port2.postMessage(0);\n"
+      "  }\n"
+      "\n"
+      "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);\n"
+      "  else start();\n"
+      "})();\n"
+    >>.
 
 -ifdef(TEST).
 insert_pow_challenge(Id, Prefix, Label) ->

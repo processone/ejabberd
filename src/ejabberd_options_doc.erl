@@ -531,6 +531,8 @@ doc() ->
                "The value is the difficulty: the number of hexadecimal digits of the SHA-256 "
                "digest a client must match. "
                "Unlike the image challenge, this does not require _`captcha_cmd`_. "
+               "A client that cannot compute it can have a web browser solve it "
+               "on the challenge's web page (_`captcha_url`_). "
                "The default value is 'false'.")}},
      {captcha_host,
       #{value => "String",

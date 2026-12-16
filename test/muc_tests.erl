@@ -457,6 +457,7 @@ master_slave_cases() ->
       master_slave_test(config_visitor_nickchange),
       master_slave_test(config_captcha_subscribe),
       master_slave_test(config_captcha_pow),
+      master_slave_test(config_captcha_pow_web),
       master_slave_test(join_conflict),
       master_slave_test(duplicate_occupantid),
       master_slave_test(hats)
@@ -1852,6 +1853,14 @@ config_captcha_subscribe_slave(Config) ->
     disconnect(Config).
 
 config_captcha_pow_master(Config) ->
+    captcha_pow_master(Config).
+
+config_captcha_pow_web_master(Config) ->
+    captcha_pow_master(Config).
+
+%% Makes the room captcha_protected with the proof of work alone, and waits
+%% for the peer to join and leave
+captcha_pow_master(Config) ->
     PeerJID = ?config(slave, Config),
     PeerNick = ?config(slave_nick, Config),
     PeerNickJID = jid:replace_resource(muc_room_jid(Config), PeerNick),
@@ -1883,14 +1892,14 @@ config_captcha_pow_slave(Config) ->
     MyNickJID = my_muc_jid(Config),
     join = get_event(Config),
     ct:comment("A wrong proof of work is refused"),
-    {Id1, _, _} = recv_captcha_pow_challenge(Config),
+    {Id1, _, _, _} = recv_captcha_pow_challenge(Config),
     #iq{type = error} = Err =
 	send_recv(Config, captcha_pow_answer(Config, Id1, <<"wrong">>)),
     #stanza_error{reason = 'not-allowed'} = xmpp:get_error(Err),
     #presence{type = error, from = MyNickJID} = Refused = recv_presence(Config),
     #stanza_error{reason = 'not-authorized'} = xmpp:get_error(Refused),
     ct:comment("A correct proof of work lets us in"),
-    {Id2, Prefix, Label} = recv_captcha_pow_challenge(Config),
+    {Id2, Prefix, Label, _} = recv_captcha_pow_challenge(Config),
     #iq{type = result} =
 	send_recv(Config, captcha_pow_answer(Config, Id2,
 					     solve_captcha_pow(Prefix, Label))),
@@ -1898,23 +1907,67 @@ config_captcha_pow_slave(Config) ->
     ok = leave(Config),
     disconnect(Config).
 
-%% Joins the room and returns the challenge's id, prefix and label; the
-%% challenge carries the SHA-256 field only, no image and no URL
+config_captcha_pow_web_slave(Config) ->
+    MyNickJID = my_muc_jid(Config),
+    join = get_event(Config),
+    ct:comment("The challenge's page shows the proof of work"),
+    {_, Prefix1, Label1, URL1} = recv_captcha_pow_challenge(Config),
+    {ok, {{_, 200, _}, Headers, Page}} =
+	httpc:request(get, {binary_to_list(URL1), []}, [], [{body_format, binary}]),
+    true = lists:keymember("content-security-policy", 1, Headers),
+    true = binary:match(Page, html_attr(<<"data-prefix">>, Prefix1)) /= nomatch,
+    true = binary:match(Page, html_attr(<<"data-label">>, Label1)) /= nomatch,
+    ct:comment("A wrong counter sent from the page is refused"),
+    {ok, {{_, 401, _}, _, _}} = post_captcha_counter(URL1, <<"wrong">>),
+    #presence{type = error, from = MyNickJID} = Refused = recv_presence(Config),
+    #stanza_error{reason = 'not-authorized'} = xmpp:get_error(Refused),
+    ct:comment("The counter sent from the page lets us in"),
+    {_, Prefix2, Label2, URL2} = recv_captcha_pow_challenge(Config),
+    Solution = solve_captcha_pow(Prefix2, Label2),
+    Counter = binary:part(Solution, byte_size(Prefix2),
+			  byte_size(Solution) - byte_size(Prefix2)),
+    {ok, {{_, 200, _}, _, _}} = post_captcha_counter(URL2, Counter),
+    {[], _, _} = recv_join(Config, participant, none),
+    ok = leave(Config),
+    disconnect(Config).
+
+%% Name='Value', escaped as the page's attributes are
+html_attr(Name, Value) ->
+    <<"<a ", Attr/binary>> =
+	fxml:element_to_binary(#xmlel{name = <<"a">>, attrs = [{Name, Value}]}),
+    binary:part(Attr, 0, byte_size(Attr) - 2).
+
+post_captcha_counter(URL, Counter) ->
+    httpc:request(post, {binary_to_list(URL), [],
+			 "application/x-www-form-urlencoded",
+			 <<"counter=", Counter/binary>>},
+		  [], [{body_format, binary}]).
+
+%% Joins the room and returns the challenge's id, prefix, label and the URL
+%% of its page; the challenge carries the SHA-256 field and no image, and
+%% names the page in its body, as OOB and in the form's instructions
 recv_captcha_pow_challenge(Config) ->
     Room = muc_room_jid(Config),
     MyNickJID = my_muc_jid(Config),
     send(Config, #presence{to = MyNickJID, sub_els = [#muc{}]}),
-    #message{from = Room} = Challenge = recv_message(Config),
-    false = xmpp:get_subtag(Challenge, #oob_x{}),
+    #message{from = Room, body = [#text{data = Body}]} = Challenge =
+	recv_message(Config),
     false = xmpp:get_subtag(Challenge, #bob_data{}),
-    #xcaptcha{xdata = #xdata{fields = Fs}} =
+    #xcaptcha{xdata = #xdata{fields = Fs, instructions = [Instructions]}} =
 	xmpp:get_subtag(Challenge, #xcaptcha{xdata = #xdata{}}),
     [] = [F || #xdata_field{var = <<"ocr">>} = F <- Fs],
     [Id] = [V || #xdata_field{var = <<"challenge">>, values = [V]} <- Fs],
     [Prefix] = [V || #xdata_field{var = <<"from">>, values = [V]} <- Fs],
     Prefix = jid:encode(MyNickJID),
     [Label] = [L || #xdata_field{var = <<"SHA-256">>, label = L} <- Fs],
-    {Id, Prefix, Label}.
+    #oob_x{url = URL} = xmpp:get_subtag(Challenge, #oob_x{}),
+    [_, Path] = binary:split(URL, <<"://">>),
+    true = binary:longest_common_suffix([Path, <<"/captcha/", Id/binary>>])
+	== byte_size(<<"/captcha/", Id/binary>>),
+    nomatch = binary:match(Path, <<"//">>),
+    true = binary:match(Body, URL) /= nomatch,
+    true = binary:match(Instructions, URL) /= nomatch,
+    {Id, Prefix, Label, URL}.
 
 captcha_pow_answer(Config, Id, Solution) ->
     Answer = [#xdata_field{var = <<"FORM_TYPE">>, values = [?NS_CAPTCHA]},

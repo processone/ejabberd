@@ -294,10 +294,11 @@ form_new_get2(Host, Lang, CaptchaEls) ->
 			  [?XE(<<"li">>,
 			       [?INPUTT(<<"submit">>, <<"register">>,
 					?T("Register"))])]))])],
-    {200,
-     [{<<"Server">>, <<"ejabberd">>},
-      {<<"Content-Type">>, <<"text/html">>}],
-     ejabberd_web:make_xhtml(HeadEls, Els)}.
+    ejabberd_captcha:html_output(
+      200,
+      [{<<"Server">>, <<"ejabberd">>},
+       {<<"Content-Type">>, <<"text/html">>}],
+      ejabberd_web:make_xhtml(HeadEls, Els)).
 
 %% Copied from mod_register.erl
 %% Function copied from ejabberd_logger_h.erl and customized
@@ -307,15 +308,25 @@ form_new_get2(Host, Lang, CaptchaEls) ->
 
 form_new_post(Q, Ip) ->
     case catch get_register_parameters(Q) of
-      [Username, Host, Password, Password, Id, Key] ->
-	  form_new_post(Username, Host, Password, {Id, Key}, Ip);
-      [_Username, _Host, _Password, _Password2, false, false] ->
+      [Username, Host, Password, Password, Id, Key, Counter] ->
+	  form_new_post(Username, Host, Password, {Id, answer(Key, Counter)}, Ip);
+      [_Username, _Host, _Password, _Password2, false, false, false] ->
 	  {error, passwords_not_identical};
-      [_Username, _Host, _Password, _Password2, Id, Key] ->
-	  ejabberd_captcha:check_captcha(Id, Key),
+      [_Username, _Host, _Password, _Password2, Id, Key, Counter] ->
+	  check_captcha(Id, answer(Key, Counter)),
 	  {error, passwords_not_identical};
       _ -> {error, wrong_parameters}
     end.
+
+%% The CAPTCHA's answer: the text of its image, or the counter of its proof
+%% of work the page's script found (ejabberd_captcha:build_pow_html/2).
+answer(Key, false) -> Key;
+answer(_Key, Counter) -> {counter, Counter}.
+
+check_captcha(Id, {counter, Counter}) ->
+    ejabberd_captcha:check_captcha_counter(Id, Counter);
+check_captcha(Id, Key) ->
+    ejabberd_captcha:check_captcha(Id, Key).
 
 get_register_parameters(Q) ->
     lists:map(fun (Key) ->
@@ -325,17 +336,17 @@ get_register_parameters(Q) ->
 		      end
 	      end,
 	      [<<"username">>, <<"host">>, <<"password">>, <<"password2">>,
-	       <<"id">>, <<"key">>]).
+	       <<"id">>, <<"key">>, <<"counter">>]).
 
 form_new_post(Username, Host, Password, {false, false}, Ip) ->
-	case ejabberd_option:captcha_cmd() /= undefined of
+	case ejabberd_captcha:is_feature_available() of
 		true ->
 			{error, captcha_not_valid};
 		_ ->
 		    register_account(Username, Host, Password, Ip)
 	end;
-form_new_post(Username, Host, Password, {Id, Key}, Ip) ->
-    case ejabberd_captcha:check_captcha(Id, Key) of
+form_new_post(Username, Host, Password, {Id, Answer}, Ip) ->
+    case check_captcha(Id, Answer) of
       captcha_valid ->
 	  register_account(Username, Host, Password, Ip);
       captcha_non_valid -> {error, captcha_non_valid};
@@ -347,9 +358,24 @@ form_new_post(Username, Host, Password, {Id, Key}, Ip) ->
 %%%----------------------------------------------------------------------
 
 build_captcha_li_list(Lang, IP) ->
-    case ejabberd_option:captcha_cmd() /= undefined of
-      true -> build_captcha_li_list2(Lang, IP);
-      false -> []
+    case {ejabberd_option:captcha_cmd(), ejabberd_captcha:is_feature_available()} of
+      {undefined, true} -> build_pow_li_list(Lang, IP);
+      {_, true} -> build_captcha_li_list2(Lang, IP);
+      {_, false} -> []
+    end.
+
+%% With captcha_pow alone: the proof of work, solved by the page's script
+%% while the form is filled in (ejabberd_captcha:build_pow_html/2).
+build_pow_li_list(Lang, IP) ->
+    case ejabberd_captcha:create_captcha(
+	   <<"">>, jid:make(<<"test">>), jid:make(<<"test">>), Lang, IP, []) of
+	{ok, Id, _, _} ->
+	    case ejabberd_captcha:build_pow_html(Id, Lang) of
+		{ok, Els} -> [?XE(<<"li">>, Els)];
+		Error -> throw(Error)
+	    end;
+	Error ->
+	    throw(Error)
     end.
 
 build_captcha_li_list2(Lang, IP) ->
@@ -638,7 +664,9 @@ mod_doc() ->
               "to register a new account. "
 	      "To enable this feature, configure the "
               "top-level _`captcha_cmd`_ and "
-	      "top-level _`captcha_url`_ options."), "",
+	      "top-level _`captcha_url`_ options, or the top-level "
+	      "_`captcha_pow`_ option alone: the page then asks the "
+	      "browser to solve the proof of work instead of an image."), "",
 	   ?T("As an example usage, the users of the host 'localhost' can "
 	      "visit the page: 'https://localhost:5280/register/' It is "
 	      "important to include the last / character in the URL, "
