@@ -192,17 +192,15 @@ can_create_account_or_change_pw(Host, Token) ->
     end.
 
 create_account_allowed(#invite_token{type = roster_only} = Invite) ->
-    #invite_token{inviter = {User, Host}} = Invite,
-    case mod_invites:is_create_allowed(User, Host) of
-        true ->
-            NumInvites =
-                length(mod_invites:transaction(Host,
-                                               fun() ->
-                                                  mod_invites:get_invites_tree_t(Host, {User, Host})
-                                               end)),
-            NumInvites < ?OVERUSE_LIMIT;
-        false ->
-            false
+    #invite_token{inviter = {User, Host} = Inviter} = Invite,
+    maybe
+        true ?= mod_invites:create_account_allowed(Host, jid:make(User, Host)) == ok,
+        true ?= mod_invites:is_not_max_invites_exceeded(User, Host),
+        Invites =
+            mod_invites:transaction(Host,
+                                    fun() -> mod_invites:get_invites_tree_t(Host, Inviter) end),
+        true ?= Invites =/= speedy_goat,
+        length(Invites) < ?OVERUSE_LIMIT
     end;
 create_account_allowed(#invite_token{inviter = {<<>>, _Host}}) ->
     true;

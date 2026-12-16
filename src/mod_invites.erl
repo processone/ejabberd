@@ -37,7 +37,7 @@
 
 %% hooks and callbacks
 -export([adhoc_commands/4, adhoc_items/4, c2s_unauthenticated_packet/2, remove_user/2,
-         s2s_receive_packet/1, sm_receive_packet/1, stream_feature_register/2]).
+         roster_in_subscription/2, stream_feature_register/2]).
 
 %% Service Discovery
 -export([get_local_identity/5, get_local_features/5]).
@@ -48,7 +48,7 @@
 
 %% helpers
 -export([create_account_allowed/2, create_account_invite/4, get_invite/2, get_invites_tree_t/2,
-         get_max_invites/2, is_create_allowed/2, is_expired/1, is_reserved/3, is_token_valid/2,
+         get_max_invites/2, is_not_max_invites_exceeded/2, is_expired/1, is_reserved/3, is_token_valid/2,
          overuse_limit/0, roster_add/2, send_presence/3, set_invitee/3, set_invitee/5, token_uri/1,
          transaction/2, xdata_field/3]).
 
@@ -295,10 +295,10 @@ start(Host, Opts) ->
       {hook, adhoc_local_commands, adhoc_commands, 50},
       {hook, disco_local_features, get_local_features, 50},
       {hook, disco_local_identity, get_local_identity, 50},
-      {hook, s2s_receive_packet, s2s_receive_packet, 50},
-      {hook, sm_receive_packet, sm_receive_packet, 50},
+      %% note, the priority below is important
+      {hook, roster_in_subscription, roster_in_subscription, 40},
       {hook, c2s_pre_auth_features, stream_feature_register, 50},
-      %% note the sequence below is important
+      %% note, the priority below is important
       {hook, c2s_unauthenticated_packet, c2s_unauthenticated_packet, 10},
       %% webadmin
       {hook, webadmin_menu_system_post, web_menu_system, 1000 - $i, global},
@@ -799,31 +799,20 @@ adhoc_commands(_Acc,
 adhoc_commands(Acc, _From, _To, _Command) ->
     Acc.
 
--spec s2s_receive_packet({stanza() | drop, State}) ->
-                            {stanza() | drop, State} | {stop, {drop, State}}
-    when State :: ejabberd_s2s_in:state().
-s2s_receive_packet({Stanza, State}) ->
-    case sm_receive_packet(Stanza) of
-        {stop, drop} ->
-            {stop, {drop, State}};
-        Res ->
-            {Res, State}
-    end.
-
--spec sm_receive_packet(stanza() | drop) -> stanza() | drop | {stop, drop}.
-sm_receive_packet(#presence{from = From,
-                            to = To,
-                            type = subscribe,
-                            sub_els = Els} =
-                      Presence) ->
+-spec roster_in_subscription(boolean(), stanza()) -> boolean() | {stop, false}.
+roster_in_subscription(Acc,
+                       #presence{from = From,
+                                 to = To,
+                                 type = subscribe,
+                                 sub_els = Els}) ->
     case handle_pre_auth_token(Els, To, From) of
         true ->
-            {stop, drop};
+            {stop, false};
         false ->
-            Presence
+            Acc
     end;
-sm_receive_packet(Other) ->
-    Other.
+roster_in_subscription(Acc, _) ->
+    Acc.
 
 handle_pre_auth_token([], _To, _From) ->
     false;
@@ -834,15 +823,22 @@ handle_pre_auth_token([El | Els],
     try xmpp:decode(El) of
         #preauth{token = Token} = PreAuth ->
             ?DEBUG("got preauth token: ~p", [PreAuth]),
-            case is_token_valid(LServer, Token, {LUser, LServer}) of
+            try is_token_valid(LServer, Token, {LUser, LServer}) of
                 true ->
-                    roster_add(To, From),
-                    send_presence(To, From, subscribed),
-                    send_presence(To, From, subscribe),
-                    set_invitee(LServer, Token, From),
-                    true;
+                    case set_invitee(LServer, Token, From) of
+                        ok ->
+                            ok = roster_add(To, From),
+                            send_presence(jid:remove_resource(To), From, subscribed),
+                            send_presence(jid:remove_resource(To), From, subscribe),
+                            true;
+                        {error, _} ->
+                            false
+                    end;
                 false ->
                     ?INFO_MSG("Got invalid preauth token from ~s: ~p", [jid:encode(From), PreAuth]),
+                    false
+            catch
+                not_found ->
                     false
             end;
         _Other ->
@@ -931,8 +927,13 @@ is_expired(#invite_token{expires = Expires}) ->
     < calendar:datetime_to_gregorian_seconds(
           calendar:now_to_universal_time(Now)).
 
-is_reserved(Host, Token, User) ->
-    db_call(Host, is_reserved, [Host, Token, User]).
+is_reserved(Host, Token, AccountName) ->
+    case jid:nodeprep(AccountName) of
+        error ->
+            true;
+        LAccountName ->
+            db_call(Host, is_reserved, [Host, Token, LAccountName])
+    end.
 
 -spec is_token_valid(binary(), binary()) -> boolean().
 is_token_valid(Host, Token) ->
@@ -942,7 +943,7 @@ is_token_valid(Host, Token) ->
 is_token_valid(Host, Token, Inviter) ->
     db_call(Host, is_token_valid, [Host, Token, Inviter]).
 
--spec set_invitee(binary(), binary(), jid() | binary()) -> ok.
+-spec set_invitee(binary(), binary(), jid() | binary()) -> ok | {error, term()}.
 set_invitee(Host, Token, #jid{} = InviteeJid) ->
     set_invitee(Host,
                 Token,
@@ -955,7 +956,7 @@ set_invitee(Host, Token, Invitee) ->
 set_invitee(Host, Token, Invitee, AccountName) ->
     set_invitee(fun() -> ok end, Host, Token, Invitee, AccountName).
 
--spec set_invitee(binary(), binary(), binary(), binary()) -> ok.
+-spec set_invitee(binary(), binary(), binary(), binary()) -> ok | {error, term()}.
 set_invitee(F, Host, Token, Invitee, AccountName) ->
     %% This invalidates the invite token if Invitee isn't empty
     db_call(Host, set_invitee, [F, Host, Token, Invitee, AccountName]).
@@ -1011,17 +1012,17 @@ check_account_name(AccountName, Host) ->
 check_max_invites_t(roster_only, _) ->
     ok;
 check_max_invites_t(_Type, {User, Host}) ->
-    case is_create_allowed_t(User, Host) of
+    case is_not_max_invites_exceeded_t(User, Host) of
         true ->
             ok;
         false ->
             {error, num_invites_exceeded}
     end.
 
-is_create_allowed(User, Host) ->
-    transaction(Host, fun() -> is_create_allowed_t(User, Host) end).
+is_not_max_invites_exceeded(User, Host) ->
+    transaction(Host, fun() -> is_not_max_invites_exceeded_t(User, Host) end).
 
-is_create_allowed_t(User, Host) ->
+is_not_max_invites_exceeded_t(User, Host) ->
     case get_max_invites(User, Host) of
         infinity ->
             true;
@@ -1312,12 +1313,13 @@ check(Check, Args, Fun, Else) ->
             Else(Reason)
     end.
 
-create_account_allowed(Host, User) ->
+-spec create_account_allowed(Host :: binary(), Jid :: jid()) -> ok | {error, not_allowed}.
+create_account_allowed(Host, Jid) ->
     case mod_invites_opt:access_create_account(Host) of
         none ->
             {error, not_allowed};
         Access ->
-            case acl:match_rule(Host, Access, User) of
+            case acl:match_rule(Host, Access, Jid) of
                 deny ->
                     {error, not_allowed};
                 allow ->

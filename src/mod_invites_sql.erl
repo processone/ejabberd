@@ -163,7 +163,7 @@ delete_invite_by_token(Host, Token) ->
 expire_invite_by_token(Host, Token) ->
     case ejabberd_sql:sql_query(Host,
                                 ?SQL("UPDATE invite_token SET expires = '1970-01-01 00:00:01' WHERE "
-                                     "token = %(Token)s AND %(Host)H AND type != 'R'"))
+                                     "token = %(Token)s AND %(Host)H"))
     of
         {updated, 1} ->
             ok;
@@ -208,8 +208,8 @@ get_invite_by_invitee_t(Host, {User, Server}) ->
                                 ?SQL("SELECT @(token)s, @(username)s, @(invitee)s, @(type)s, "
                                      "@(account_name)s, @(expires)t, @(created_at)t FROM "
                                      "invite_token WHERE %(Host)H AND "
-                                     "((type != 'R' AND type != 'T') AND invitee = %(Invitee)s) OR "
-                                     "(type = 'R' AND account_name = %(User)s)"))
+                                     "(type != 'R' AND type != 'T' AND invitee = %(Invitee)s OR "
+                                     "type = 'R' AND account_name = %(User)s)"))
     of
         {selected, [{Token, Inviter, IInvitee, Type, AccountName, Expires, CreatedAt}]} ->
             #invite_token{token = Token,
@@ -239,12 +239,12 @@ get_invites_t(Host, {User, _Host}) ->
               end,
               Invites).
 
-is_reserved(Host, Token, User) ->
+is_reserved(Host, Token, AccountName) ->
     NOW = sql_now(),
     {selected, [{Count}]} =
         ejabberd_sql:sql_query(Host,
                                ?SQL("SELECT @(COUNT(*))d FROM invite_token WHERE %(Host)H AND token != %(Token)s AND "
-                                    "account_name = %(User)s AND invitee = '' AND expires > %(NOW)t")),
+                                    "account_name = %(AccountName)s AND invitee = '' AND expires > %(NOW)t")),
     Count > 0.
 
 is_token_valid(Host, Token, {User, Host}) ->
@@ -283,14 +283,23 @@ list_invites(Host) ->
 
 remove_user(User, Server) ->
     ejabberd_sql:sql_query(Server,
-                           ?SQL("DELETE FROM invite_token WHERE username=%(User)s AND %(Server)H")).
+                           ?SQL("DELETE FROM invite_token WHERE username=%(User)s AND %(Server)H")),
+    F = fun() -> get_invite_by_invitee_t(Server, {User, Server}) end,
+    {atomic, Res} = transaction(Server, F),
+    case Res of
+        {error, not_found} ->
+            ok;
+        #invite_token{token = Token} ->
+            ok = delete_invite_by_token(Server, Token)
+    end.
 
 set_invitee(Fun, Host, Token, Invitee, AccountName) ->
     Trans =
         fun() ->
            {updated, 1} =
-               ejabberd_sql:sql_query_t(?SQL("UPDATE invite_token SET invitee = %(Invitee)s, account_name = %(AccountName)s WHERE "
-                                             "%(Host)H AND token = %(Token)s AND invitee = '' AND (type != 'R' OR account_name = '' OR %(AccountName)s = '')")),
+               ejabberd_sql:sql_query_t(?SQL("UPDATE invite_token SET invitee = %(Invitee)s, account_name ="
+                                             " CASE WHEN %(AccountName)s = '' THEN account_name ELSE %(AccountName)s END WHERE"
+                                             " %(Host)H AND token = %(Token)s AND invitee = '' AND (type != 'R' OR account_name = '' OR %(AccountName)s = '')")),
            ok = Fun()
         end,
     case ejabberd_sql:sql_transaction(Host, Trans) of
