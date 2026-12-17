@@ -230,6 +230,7 @@ master_slave_cases() ->
       master_slave_test(query_rsm_before),
       master_slave_test(retract_by_peer),
       master_slave_test(muc),
+      master_slave_test(muc_password),
       master_slave_test(mucsub),
       master_slave_test(mucsub_from_muc),
       master_slave_test(mucsub_from_muc_non_persistent)]}.
@@ -495,6 +496,67 @@ muc_master(Config) ->
 muc_slave(Config) ->
     disconnect = get_event(Config),
     clean(disconnect(Config)).
+
+muc_password_master(Config) ->
+    Password = p1_rand:get_string(),
+    Room = muc_room_jid(Config),
+    PeerNick = ?config(slave_nick, Config),
+    PeerNickJID = jid:replace_resource(Room, PeerNick),
+    ok = muc_tests:join_new(Config),
+    [104] = muc_tests:set_config(Config, [{mam, true},
+					  {allow_subscription, true},
+					  {passwordprotectedroom, true},
+					  {roomsecret, Password}]),
+    send_messages_to_room(Config, lists:seq(1, 5)),
+    put_event(Config, Password),
+    set_member = get_event(Config),
+    ok = muc_tests:set_affiliation(Config, member, <<>>),
+    #message{from = Room} = Msg = recv_message(Config),
+    #muc_user{items = [#muc_item{affiliation = member}]} =
+	xmpp:get_subtag(Msg, #muc_user{}),
+    put_event(Config, member_set),
+    muc_tests:recv_muc_presence(Config, PeerNickJID, available),
+    muc_tests:recv_muc_presence(Config, PeerNickJID, unavailable),
+    done = get_event(Config),
+    muc_tests:leave(Config),
+    clean(disconnect(Config)).
+
+muc_password_slave(Config) ->
+    Room = muc_room_jid(Config),
+    MyNick = ?config(nick, Config),
+    Password = get_event(Config),
+    ct:comment("Non-occupant without the password may not read the archive"),
+    room_archive_forbidden(Config, Room),
+    ct:comment("Neither may a member who has not entered the password"),
+    put_event(Config, set_member),
+    member_set = get_event(Config),
+    room_archive_forbidden(Config, Room),
+    ct:comment("Subscriber who supplied the password may read the archive"),
+    ?send_recv(#iq{to = Room, type = set,
+		   sub_els = [#muc_subscribe{nick = MyNick,
+					     password = Password,
+					     events = [?NS_MUCSUB_NODES_MESSAGES]}]},
+	       #iq{type = result}),
+    recv_messages_from_room(Config, lists:seq(1, 5)),
+    ?send_recv(#iq{to = Room, type = set, sub_els = [#muc_unsubscribe{}]},
+	       #iq{type = result}),
+    room_archive_forbidden(Config, Room),
+    ct:comment("Occupant who supplied the password may read the archive"),
+    {_History, _Subj, _Codes} =
+	muc_tests:join(Config, participant, member, #muc{password = Password}),
+    recv_messages_from_room(Config, lists:seq(1, 5)),
+    ok = muc_tests:leave(Config),
+    ct:comment("Former occupant may no longer read the archive"),
+    room_archive_forbidden(Config, Room),
+    put_event(Config, done),
+    clean(disconnect(Config)).
+
+room_archive_forbidden(Config, Room) ->
+    #iq{type = error} = Err =
+	send_recv(Config, #iq{type = set, to = Room,
+			      sub_els = [#mam_query{xmlns = ?NS_MAM_2,
+						    id = p1_rand:get_string()}]}),
+    #stanza_error{reason = 'forbidden'} = xmpp:get_error(Err).
 
 mucsub_master(Config) ->
     Room = muc_room_jid(Config),
