@@ -137,6 +137,7 @@ can_access(Cmd, CallerInfo, ApiVersion, Arguments, ArgsFormat) ->
     Vhost = get_vhost_argument(ArgsNameValue),
     CallerHost = case Vhost of
                       B when is_binary(B) -> B;
+                      S when is_list(S) -> list_to_binary(S);
                       global_scope -> global;
                       no_host_argument -> global
                   end,
