@@ -227,7 +227,7 @@ do_resolve_redirects([], Result) ->
     Result;
 do_resolve_redirects([URL | Rest], Acc) ->
     case httpc:request(get,
-                       {URL, [{"user-agent", "curl/8.7.1"}]},
+                       {URL, [{"user-agent", "mozilla/8.7.1"}]},
                        [{autoredirect, false}, {timeout, ?HTTPC_TIMEOUT}],
                        [])
     of
