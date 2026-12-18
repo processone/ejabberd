@@ -199,11 +199,7 @@ filter_body(none, _Set, _From, _Host) ->
 
 is_filter_body_match({urls, URLs}, Tab, Host) ->
     BlockedURLs = get_blocked_urls(Tab, Host),
-    lists:any(
-           fun(URL) ->
-                   is_url_blocked(URL, BlockedURLs)
-           end,
-      URLs);
+    lists:any(fun(URL) -> is_url_blocked(URL, BlockedURLs) end, URLs);
 is_filter_body_match({jids, JIDs}, Tab, Host) ->
     lists:any(fun(Addr) -> ets_cache:lookup(Tab, {Host, Addr}) =/= error end, JIDs).
 
@@ -304,7 +300,8 @@ do_resolve_redirect(URL, BlockedURLs, {Count, URLs}) ->
                               [{autoredirect, false}, {timeout, ?HTTPC_TIMEOUT}],
                               [])
             of
-                {ok, {{_, StatusCode, _}, Headers, _Body}} when StatusCode >= 300, StatusCode < 400 ->
+                {ok, {{_, StatusCode, _}, Headers, _Body}}
+                    when StatusCode >= 300, StatusCode < 400 ->
                     Location = list_to_binary(proplists:get_value("location", Headers, "")),
                     case Location == <<>> orelse lists:member(Location, URLs) of
                         true ->
