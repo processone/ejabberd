@@ -292,7 +292,7 @@ mod_doc() ->
               example =>
                   ["rtbl_services:",
                    "  - pubsub.server1.local:",
-                   "      spam_source_domains_node: some_custom_pubsub_node"
+                   "      spam_source_domains_node: some_custom_pubsub_node",
                    "      muc_bans_node: some_other_pubsub_node"],
               desc =>
                   ?T("Query a RTBL service to get domains and MUC jids to block, as provided by "
@@ -355,10 +355,10 @@ mod_doc() ->
       example =>
           ["modules:",
            "  mod_antispam:",
-           "    rtbl_exports: auto"
+           "    rtbl_exports: auto",
            "    rtbl_services:",
            "      - xmppbl.org",
-           "      - pubsub.@HOST@"
+           "      - pubsub.@HOST@",
            "    spam_jids_file: \"@CONFIG_PATH@/spam_jids.txt\"",
            "    spam_dump_file: \"@LOG_PATH@/spam/host-@HOST@.log\""]}.
 
