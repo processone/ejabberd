@@ -231,7 +231,56 @@ extract_urls(Body, Tab, Host) ->
 -spec resolve_redirects([url()], atom(), binary()) -> [url()].
 resolve_redirects(URLs, Tab, Host) ->
     BlockedURLs = get_blocked_urls(Tab, Host),
-    lists:flatmap(fun(URL) -> do_resolve_redirect(URL, BlockedURLs, {0, []}) end, URLs).
+    lists:flatmap(fun(URL) ->
+                          Redirects = do_resolve_redirect(URL, BlockedURLs, {0, []}),
+                          maybe
+                              true ?= lists:any(
+                                        fun(Redirect) ->
+                                                is_url_blocked(Redirect, BlockedURLs)
+                                        end, Redirects),
+                              lists:foreach(
+                                fun(Redirect) ->
+                                        ets_cache:insert(Tab, {Host, re_escape(Redirect)}, #{source => resolve_redirects})
+                                end, Redirects)
+                          end,
+                          Redirects
+                  end, URLs).
+
+re_escape(Binary) ->
+    list_to_binary([maybe_escape_char(X) || <<X:1/binary>> <= Binary]).
+
+-define(escape(X), <<"\\", X/binary>>).
+
+maybe_escape_char(X = <<".">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"*">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"+">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"?">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"^">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"$">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"|">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"(">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<")">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"[">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"]">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"{">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"}">>) ->
+    ?escape(X);
+maybe_escape_char(X = <<"\\">>) ->
+    ?escape(X);
+maybe_escape_char(X) ->
+    X.
 
 -spec do_resolve_redirect(url(), [url()], {non_neg_integer(), [url()]}) -> [url()].
 do_resolve_redirect(_URL, _, {?MAX_REDIRECTS, URLs}) ->
@@ -240,6 +289,7 @@ do_resolve_redirect(_URL, _, {?MAX_REDIRECTS, URLs}) ->
 do_resolve_redirect(URL, BlockedURLs, {Count, URLs}) ->
     case is_url_blocked(URL, BlockedURLs) of
         true ->
+            ?DEBUG("URL already blocked: ~s", [URL]),
             [URL | URLs];
         false ->
             try httpc:request(get,
