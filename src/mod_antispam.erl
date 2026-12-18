@@ -920,12 +920,20 @@ reload_files(#state{host = Host} = State) ->
                 true ->
                     ?INFO_MSG("Reloaded spam JIDs for ~s (unchanged)", [Host]);
                 false ->
+                    ets_cache_clear(cache_tab(blocked_jids), Host),
+                    insert_many_for_host(cache_tab(blocked_jids),
+                                         Host,
+                                         set_to_map(JIDsSet, #{source => spam_urls_file})),
                     ?INFO_MSG("Reloaded spam JIDs for ~s (changed)", [Host])
             end,
             case sets_equal(URLsSet, set_from_ets(cache_tab(blocked_urls), Host)) of
                 true ->
                     ?INFO_MSG("Reloaded spam URLs for ~s (unchanged)", [Host]);
                 false ->
+                    ets_cache_clear(cache_tab(blocked_urls), Host),
+                    insert_many_for_host(cache_tab(blocked_urls),
+                                         Host,
+                                         set_to_map(URLsSet, #{source => spam_urls_file})),
                     ?INFO_MSG("Reloaded spam URLs for ~s (changed)", [Host])
             end,
             insert_many_for_host(cache_tab(blocked_items),
