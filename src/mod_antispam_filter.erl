@@ -245,12 +245,12 @@ do_resolve_redirects([URL | Rest], Acc) ->
                        [])
     of
         {ok, {{_, StatusCode, _}, Headers, _Body}} when StatusCode >= 300, StatusCode < 400 ->
-            Location = proplists:get_value("location", Headers),
-            case Location == undefined orelse lists:member(Location, Acc) of
+            Location = list_to_binary(proplists:get_value("location", Headers, "")),
+            case Location == <<>> orelse lists:member(Location, Acc) of
                 true ->
                     do_resolve_redirects(Rest, [URL | Acc]);
                 false ->
-                    do_resolve_redirects([list_to_binary(Location) | Rest], [URL | Acc])
+                    do_resolve_redirects([Location | Rest], [URL | Acc])
             end;
         _Res ->
             do_resolve_redirects(Rest, [URL | Acc])
