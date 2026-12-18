@@ -815,8 +815,14 @@ sql_query_internal(F) when is_function(F) ->
     end;
 sql_query_internal(Query) ->
     State = get(?STATE_KEY),
+    sql_query_internal(Query, State, State#state.timeout).
+
+sql_query_internal(_Query, #state{db_type = DBType} = State, QueryTimeout)
+  when QueryTimeout - 1000 < 100, DBType /= sqlite ->
+    put(?STATE_KEY, report_overload(State)),
+    {error, <<"timed out">>};
+sql_query_internal(Query, State, QueryTimeout) ->
     ?DEBUG("SQL: \"~ts\"", [Query]),
-    QueryTimeout = State#state.timeout,
     Res = case State#state.db_type of
 	    odbc ->
 		to_odbc(odbc:sql_query(State#state.db_ref, [Query],
