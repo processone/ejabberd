@@ -295,7 +295,7 @@ do_resolve_redirect(URL, BlockedURLs, {Count, URLs}) ->
             ?DEBUG("URL already blocked: ~s", [URL]),
             [URL | URLs];
         false ->
-            try httpc:request(get,
+            try httpc:request(head,
                               {URL, [{"user-agent", "mozilla/8.7.1"}]},
                               [{autoredirect, false}, {timeout, ?HTTPC_TIMEOUT}],
                               [])
