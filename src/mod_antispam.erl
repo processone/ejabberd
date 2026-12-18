@@ -1017,7 +1017,7 @@ ets_cache_upsert(Tab, Key, Val, Nodes) ->
 
 ets_cache_clear(Tab, Host) ->
     Keys = ets:select(Tab, [{{{Host, '$1'}, '_', '_'}, [], ['$1']}]),
-    lists:foreach(fun(Key) -> ets:delete(Tab, Key) end, Keys).
+    lists:foreach(fun(Key) -> ets:delete(Tab, {Host, Key}) end, Keys).
 
 set_source(Source, Items) ->
     maps:map(fun(_K, V) -> #{Source => V} end, Items).
