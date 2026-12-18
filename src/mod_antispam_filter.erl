@@ -180,8 +180,8 @@ check_body(Host, From, Body) ->
             end
     end.
 
-filter_body({_, Addrs}, Tab, From, Host) ->
-    case lists:any(fun(Addr) -> ets_cache:lookup(Tab, {Host, Addr}) =/= error end, Addrs) of
+filter_body({_, Addrs} = URLsOrJids, Tab, From, Host) ->
+    case is_filter_body_match(URLsOrJids, Tab, Host) of
         true ->
             ?DEBUG("Spam addresses found: ~p", [Addrs]),
             ets_cache:insert(cache_tab(jids_cache),
@@ -195,6 +195,19 @@ filter_body({_, Addrs}, Tab, From, Host) ->
     end;
 filter_body(none, _Set, _From, _Host) ->
     ham.
+
+is_filter_body_match({urls, URLs}, Tab, Host) ->
+    BlockedKeys = ets:select(Tab, [{{{Host, '$1'}, '_', '_'}, [], ['$1']}]),
+    lists:any(
+           fun(URL) ->
+                   lists:any(
+                    fun(Blocked) ->
+                            re:run(URL, Blocked) =/= nomatch
+                    end, BlockedKeys)
+           end,
+      URLs);
+is_filter_body_match({jids, JIDs}, Tab, Host) ->
+    lists:any(fun(Addr) -> ets_cache:lookup(Tab, {Host, Addr}) =/= error end, JIDs).
 
 %%--------------------------------------------------------------------
 %%| Auxiliary
