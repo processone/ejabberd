@@ -629,7 +629,9 @@ route_offline_messages(#{jid := #jid{luser = LUser, lserver = LServer}} = State)
 			   flush_cache(Mod, LUser, LServer),
 			   OffMsgs
 		   end;
-	       _ ->
+	       Err ->
+		   ?ERROR_MSG("Failed to read the offline messages of ~ts@~ts, "
+			      "they stay stored: ~p", [LUser, LServer, Err]),
 		   []
 	   end,
     lists:foreach(

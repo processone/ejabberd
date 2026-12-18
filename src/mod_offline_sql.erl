@@ -86,21 +86,50 @@ store_message(#offline_msg{us = {LUser, LServer}} = M) ->
 	    {error, db_failure}
     end.
 
+%% Rows are deleted by seq only after the select has returned them to us.
+%% Selecting and deleting in one transaction lost the user's whole spool when
+%% the transaction committed but its result didn't reach us (the caller's
+%% sql_query_timeout ran out, or the commit outlasted the driver's timeout).
+%% Now a failed select deletes nothing, and the rows are returned whatever
+%% the delete's result, unless it deleted none of them: then a concurrent
+%% pop (which delivers them) or a purge took them first.
 pop_messages(LUser, LServer) ->
-    case get_and_del_spool_msg_t(LServer, LUser) of
-	{atomic, {selected, Rs}} ->
-	    {ok, lists:flatmap(
-		   fun({_, XML}) ->
-			   case xml_to_offline_msg(XML) of
-			       {ok, Msg} ->
-				   [Msg];
-			       _Err ->
-				   []
-			   end
-		   end, Rs)};
+    case ejabberd_sql:sql_query(
+	   LServer,
+	   ?SQL("select @(seq)d, @(xml)s from spool where "
+		"username=%(LUser)s and %(LServer)H order by seq")) of
+	{selected, []} ->
+	    {ok, []};
+	{selected, Rs} ->
+	    Seqs = [Seq || {Seq, _} <- Rs],
+	    case ejabberd_sql:sql_query(
+		   LServer,
+		   ?SQL("delete from spool where username=%(LUser)s and "
+			"%(LServer)H and seq in %(Seqs)ld")) of
+		{updated, 0} ->
+		    {ok, []};
+		{updated, _} ->
+		    {ok, rows_to_offline_msgs(Rs)};
+		Err ->
+		    ?WARNING_MSG("Failed to delete ~B offline message(s) of "
+				 "~ts@~ts, delivering them anyway: ~p",
+				 [length(Rs), LUser, LServer, Err]),
+		    {ok, rows_to_offline_msgs(Rs)}
+	    end;
 	Err ->
 	    {error, Err}
     end.
+
+rows_to_offline_msgs(Rs) ->
+    lists:flatmap(
+      fun({_, XML}) ->
+	      case xml_to_offline_msg(XML) of
+		  {ok, Msg} ->
+		      [Msg];
+		  _Err ->
+		      []
+	      end
+      end, Rs).
 
 remove_expired_messages(_LServer) ->
     %% TODO
@@ -314,22 +343,3 @@ el_to_offline_msg(El) ->
 	    ?ERROR_MSG("Failed to get 'from' JID from offline XML ~p", [El]),
 	    {error, bad_jid_from}
     end.
-
-get_and_del_spool_msg_t(LServer, LUser) ->
-    F = fun () ->
-		Result =
-		    ejabberd_sql:sql_query_t(
-                      ?SQL("select @(username)s, @(xml)s from spool where "
-                           "username=%(LUser)s and %(LServer)H order by seq;")),
-		DResult =
-		    ejabberd_sql:sql_query_t(
-                      ?SQL("delete from spool where"
-                           " username=%(LUser)s and %(LServer)H;")),
-		case {Result, DResult} of
-		    {{selected, Rs}, {updated, DC}} when length(Rs) /= DC ->
-			ejabberd_sql:restart(concurent_insert);
-		    _ ->
-			Result
-		end
-	end,
-    ejabberd_sql:sql_transaction(LServer, F).
