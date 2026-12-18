@@ -920,12 +920,20 @@ reload_files(#state{host = Host} = State) ->
                 true ->
                     ?INFO_MSG("Reloaded spam JIDs for ~s (unchanged)", [Host]);
                 false ->
+                    ets_cache_clear(cache_tab(blocked_jids), Host),
+                    insert_many_for_host(cache_tab(blocked_jids),
+                                         Host,
+                                         set_to_map(JIDsSet, #{source => spam_urls_file})),
                     ?INFO_MSG("Reloaded spam JIDs for ~s (changed)", [Host])
             end,
             case sets_equal(URLsSet, set_from_ets(cache_tab(blocked_urls), Host)) of
                 true ->
                     ?INFO_MSG("Reloaded spam URLs for ~s (unchanged)", [Host]);
                 false ->
+                    ets_cache_clear(cache_tab(blocked_urls), Host),
+                    insert_many_for_host(cache_tab(blocked_urls),
+                                         Host,
+                                         set_to_map(URLsSet, #{source => spam_urls_file})),
                     ?INFO_MSG("Reloaded spam URLs for ~s (changed)", [Host])
             end,
             insert_many_for_host(cache_tab(blocked_items),
@@ -1017,7 +1025,7 @@ ets_cache_upsert(Tab, Key, Val, Nodes) ->
 
 ets_cache_clear(Tab, Host) ->
     Keys = ets:select(Tab, [{{{Host, '$1'}, '_', '_'}, [], ['$1']}]),
-    lists:foreach(fun(Key) -> ets:delete(Tab, Key) end, Keys).
+    lists:foreach(fun(Key) -> ets:delete(Tab, {Host, Key}) end, Keys).
 
 set_source(Source, Items) ->
     maps:map(fun(_K, V) -> #{Source => V} end, Items).
