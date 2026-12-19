@@ -22,6 +22,7 @@
 {"Access denied by service policy","服务策略拒绝访问"}.
 {"Access model","访问模型"}.
 {"Account doesn't exist","账号不存在"}.
+{"Account must be authenticated with current password","账号必须使用当前密码进行身份验证"}.
 {"Action on user","对用户的操作"}.
 {"Add {{ inviter }} to your contact list","将 {{ inviter }} 添加到您的联系人列表"}.
 {"Add a few specific options to a certain upload host previously defined in the mod_http_upload 'hosts' option. Right now only 'name' and 'vcard' can be defined here. This is similar to the toplevel _`append_host_config`_ option, but in this case it's applied to this module options.","为之前在 mod_http_upload 的“hosts”选项中定义的某个上传主机添加一些特定选项。目前此处仅可定义“name”和“vcard”。这类似于顶层 _`append_host_config`_ 选项，但在此情况下，它应用于此模块的选项。"}.
@@ -53,7 +54,7 @@
 {"Answer associated with speech","与语音相关的答案"}.
 {"Answer to a question","问题的答案"}.
 {"Anyone in the specified roster group(s) may subscribe and retrieve items","指定名册组中的任何人都可以订阅和检索项目"}.
-{"Anyone may associate leaf nodes with the collection","任何人都可以将叶节点与集合关联"}.
+{"Anyone may associate leaf nodes with the collection","任何人都可以将叶节点与该集合关联"}.
 {"Anyone may publish","任何人都可以发布"}.
 {"Anyone may subscribe and retrieve items","任何人都可以订阅和检索项目"}.
 {"Anyone with a presence subscription of both or from may subscribe and retrieve items","任何拥有 both 或 from 的在线状态订阅的用户都可以订阅和检索项目"}.
@@ -284,6 +285,7 @@
 {"It is not allowed to send error messages to the room. The participant (~s) has sent an error message (~s) and got kicked from the room","不允许向此房间发送错误消息。该参与者（~s）已发送错误消息（~s），并已被踢出房间"}.
 {"It is not allowed to send private messages of type \"groupchat\"","不允许发送“groupchat”类型的私信"}.
 {"It is not allowed to send private messages to the conference","不允许向会议发送私信"}.
+{"Item Not Found","未找到项目"}.
 {"Jabber ID","Jabber ID"}.
 {"January","一月"}.
 {"JID normalization denied by service policy","服务策略拒绝 JID 规范化"}.
@@ -305,9 +307,10 @@
 {"Least significant bits of SHA-256 hash of text should equal hexadecimal label","文本的 SHA-256 散列的最低有效位应等于十六进制标签"}.
 {"leaves the room","离开房间"}.
 {"List of Hats","头衔列表"}.
+{"List of stanza ids to retrieve","待检索的节 ID 列表"}.
 {"List users with hats","列出有头衔的用户"}.
 {"Log in via web","通过网页登录"}.
-{"Logged Out","已登出"}.
+{"Logged Out","已退出登录"}.
 {"Logging","日志记录"}.
 {"Make participants list public","公开参与者列表"}.
 {"Make room CAPTCHA protected","启用房间验证码保护"}.
@@ -341,7 +344,6 @@
 {"Moderator privileges required","需要主持人权限"}.
 {"Moderators Only","仅主持人"}.
 {"Moderator","主持人"}.
-{"Module failed to handle the query","模块无法处理查询"}.
 {"Monal Logo","Monal 徽标"}.
 {"Monday","周一"}.
 {"Multicast","多播"}.
@@ -420,7 +422,8 @@
 {"Old Password:","旧密码："}.
 {"Online Users","在线用户"}.
 {"Online","在线"}.
-{"Only collection node owners may associate leaf nodes with the collection","只有集合节点所有者可以将叶节点与集合关联"}.
+{"Only a user, a component or a local service can be a room owner","只有用户、组件或本地服务才能成为房间所有者"}.
+{"Only collection node owners may associate leaf nodes with the collection","只有集合节点所有者才能将叶节点与该集合关联"}.
 {"Only deliver notifications to available users","仅向在线用户发送通知"}.
 {"Only <enable/> or <disable/> tags are allowed","仅允许 <enable/> 或 <disable/> 标签"}.
 {"Only <list/> element is allowed in this query","此查询中只允许 <list/> 元素"}.
@@ -428,13 +431,15 @@
 {"Only moderators and participants are allowed to change the subject in this room","此房间中只允许主持人和参与者更改主题"}.
 {"Only moderators are allowed to change the subject in this room","此房间中只允许主持人更改主题"}.
 {"Only moderators are allowed to retract messages","只允许主持人撤回消息"}.
-{"Only moderators can approve voice requests","只有主持人可以批准发言权请求"}.
+{"Only moderators can approve voice requests","只有主持人才能批准发言权请求"}.
 {"Only occupants are allowed to send messages to the conference","只允许使用者向会议发送消息"}.
 {"Only occupants are allowed to send queries to the conference","只允许使用者向会议发送查询"}.
 {"Only publishers may publish","只有发布者才能发布"}.
+{"Only results after given id","仅显示给定 ID 之后的结果"}.
+{"Only results before given id","仅显示给定 ID 之前的结果"}.
 {"Only service administrators are allowed to send service messages","只允许服务管理员发送服务消息"}.
-{"Only those on a whitelist may associate leaf nodes with the collection","只有白名单上的那些可以将叶节点与集合关联"}.
-{"Only those on a whitelist may subscribe and retrieve items","只有白名单上的那些才可以订阅和检索项目"}.
+{"Only those on a whitelist may associate leaf nodes with the collection","只有白名单上的那些才能将叶节点与该集合关联"}.
+{"Only those on a whitelist may subscribe and retrieve items","只有白名单上的那些才能订阅和检索项目"}.
 {"Open the app","打开应用"}.
 {"Organization Name","组织名称"}.
 {"Organization Unit","组织单位"}.
@@ -591,7 +596,7 @@
 {"Submit","提交"}.
 {"Subscriber Address","订阅者地址"}.
 {"Subscribers may publish","订阅者可以发布"}.
-{"Subscription requests must be approved and only subscribers may retrieve items","订阅请求必须得到批准，只有订阅者才能检索项目"}.
+{"Subscription requests must be approved and only subscribers may retrieve items","订阅请求必须获得批准，并且只有订阅者才能检索项目"}.
 {"Subscriptions are not allowed","不允许订阅"}.
 {"Suggested Name","建议名称"}.
 {"Sunday","周日"}.
@@ -708,6 +713,7 @@
 {"User Management","用户管理"}.
 {"User not allowed to perform an IQ set on another user's vCard.","不允许用户在其他用户的 vCard 上执行 IQ 设置。"}.
 {"User removed","用户已移除"}.
+{"User session is not owned by this connection","用户会话不属于此连接"}.
 {"User session not found","未找到用户会话"}.
 {"User session terminated","用户会话已终止"}.
 {"User ~ts","用户 ~ts"}.
@@ -761,6 +767,7 @@
 {"XMPP Show Value of XA (Extended Away)","XMPP 的 XA（延长离开）显示值"}.
 {"XMPP URI of Associated Publish-Subscribe Node","关联发布–订阅节点的 XMPP URI"}.
 {"You are being removed from the room because of a system shutdown","您因系统关闭正在被移出房间"}.
+{"You are not allowed to do this operation","不允许您执行此操作"}.
 {"You are not allowed to send private messages","不允许您发送私信"}.
 {"You are not joined to the channel","您未加入频道"}.
 {"You can connect to {{ site_name }} using any XMPP-compatible software. If your preferred software is not listed above, you may still <a href=\"{{ registration_url }}\" tabindex='{{ tabidx }}'>register an account manually</a>.","您可以使用任何兼容 XMPP 的软件连接到 {{ site_name }}。如果您首选的软件未在上方列出，您仍然可以 <a href=\"{{ registration_url }}\" tabindex='{{ tabidx }}'>手动注册账号</a>。"}.
@@ -786,6 +793,7 @@
 {"Your contact offline message queue is full. The message has been discarded.","您的联系人离线消息队列已满。消息已被丢弃。"}.
 {"Your Invite-Link:","您的邀请链接："}.
 {"Your password is stored encrypted on the server and will not be accessible after you close this page. Keep it safe and never share it with anyone.","您的密码已加密存储在服务器上，关闭此页面后将无法访问。请妥善保管您的密码，切勿与任何人分享。"}.
+{"Your subscription request and/or messages to ~s have been blocked. To unblock your subscription request, solve the proof of work in this message","您发送给 ~s 的订阅请求和/或消息已被屏蔽。如需解除屏蔽您的订阅请求，请解决此消息中的工作量证明"}.
 {"Your subscription request and/or messages to ~s have been blocked. To unblock your subscription request, visit ~s","您发送给 ~s 的订阅请求和/或消息已被屏蔽。如需解除屏蔽您的订阅请求，请访问 ~s"}.
 {"Your XMPP account was successfully registered.","您的 XMPP 账号注册成功。"}.
 {"Your XMPP account was successfully unregistered.","您的 XMPP 账号注销成功。"}.
