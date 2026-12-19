@@ -569,7 +569,7 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0313.html"/>
-        <xmpp:version>0.6.1</xmpp:version>
+        <xmpp:version>1.1.3</xmpp:version>
         <xmpp:since>15.06</xmpp:since>
         <xmpp:status>complete</xmpp:status>
         <xmpp:note>mod_mam</xmpp:note>
@@ -672,6 +672,15 @@
         <xmpp:since>16.03</xmpp:since>
         <xmpp:status>complete</xmpp:status>
         <xmpp:note>mod_mix</xmpp:note>
+      </xmpp:SupportedXep>
+    </implements>
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0377.html"/>
+        <xmpp:version>0.4.1</xmpp:version>
+        <xmpp:since>26.12</xmpp:since>
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:note>mod_blocking</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
     <implements>

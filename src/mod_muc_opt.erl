@@ -10,11 +10,11 @@
 -export([access_persistent/1]).
 -export([access_register/1]).
 -export([append_module_config/1]).
+-export([captcha_grace_period/1]).
 -export([cleanup_affiliations_on_start/1]).
 -export([db_type/1]).
 -export([default_room_options/1]).
 -export([hibernation_timeout/1]).
--export([captcha_grace_period/1]).
 -export([history_size/1]).
 -export([host/1]).
 -export([hosts/1]).
@@ -82,6 +82,12 @@ append_module_config(Opts) when is_map(Opts) ->
 append_module_config(Host) ->
     gen_mod:get_module_opt(Host, mod_muc, append_module_config).
 
+-spec captcha_grace_period(gen_mod:opts() | global | binary()) -> 'infinity' | pos_integer().
+captcha_grace_period(Opts) when is_map(Opts) ->
+    gen_mod:get_opt(captcha_grace_period, Opts);
+captcha_grace_period(Host) ->
+    gen_mod:get_module_opt(Host, mod_muc, captcha_grace_period).
+
 -spec cleanup_affiliations_on_start(gen_mod:opts() | global | binary()) -> boolean().
 cleanup_affiliations_on_start(Opts) when is_map(Opts) ->
     gen_mod:get_opt(cleanup_affiliations_on_start, Opts);
@@ -105,12 +111,6 @@ hibernation_timeout(Opts) when is_map(Opts) ->
     gen_mod:get_opt(hibernation_timeout, Opts);
 hibernation_timeout(Host) ->
     gen_mod:get_module_opt(Host, mod_muc, hibernation_timeout).
-
--spec captcha_grace_period(gen_mod:opts() | global | binary()) -> 'infinity' | non_neg_integer().
-captcha_grace_period(Opts) when is_map(Opts) ->
-    gen_mod:get_opt(captcha_grace_period, Opts);
-captcha_grace_period(Host) ->
-    gen_mod:get_module_opt(Host, mod_muc, captcha_grace_period).
 
 -spec history_size(gen_mod:opts() | global | binary()) -> non_neg_integer().
 history_size(Opts) when is_map(Opts) ->
