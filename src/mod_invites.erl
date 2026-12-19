@@ -159,7 +159,7 @@ mod_doc() ->
               "to something like "
               "`http://{{ host }}:8080/easy-xmpp-invites/#{{ invite.uri|strip_protocol }}` "
               "or `https://invite.joinjabber.org/#{{ invite.uri|strip_protocol }}`.")],
-      note => "improved in 26.07",
+      note => "improved in 26.12",
       opts =>
           [{access_create_account,
             #{value => ?T("Access Rule Name"),

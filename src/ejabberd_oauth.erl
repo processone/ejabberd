@@ -107,7 +107,7 @@ get_commands_spec() ->
                        },
      #ejabberd_commands{name = oauth_issue_token,
                         version = 4,
-                        note = "updated in 26.xx",
+                        note = "updated in 26.12",
                         args = [{user, binary}, {host, binary}, {ttl, integer}, {scopes, {list, {scope, binary}}}],
                         args_example = ["user", "server.com", 3600, ["connected_users_number", "muc_online_rooms"]],
                         args_desc = ["Username of the JID to issue token",

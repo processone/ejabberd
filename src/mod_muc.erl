@@ -1674,6 +1674,7 @@ mod_doc() ->
 		     "in seconds. The default value is 'infinity'.")}},
            {captcha_grace_period,
             #{value => "infinity | Seconds",
+              note => "added in 26.12",
               desc =>
                   ?T("In a 'captcha_protected' room, how long after a user "
 		     "solves the CAPTCHA the room will let that user (by bare "

@@ -218,7 +218,7 @@ mod_doc() ->
              "Traffic classified as spam is rejected with an error "
              "(and an '[info]' message is logged) unless the sender "
              "is subscribed to the recipient's presence."),
-      note => "added in 25.07",
+      note => "added in 25.07, improved in 26.12",
       opts =>
           [{access_spam,
             #{value => ?T("Access"),
@@ -230,6 +230,7 @@ mod_doc() ->
                      "are subject to spam filtering verification.")}},
            {allow_domains_file,
             #{value => ?T("none | Path"),
+              note => "added in 26.12",
               desc =>
                   ?T("Path to a file containing a list of "
                      "domains to remove from list of blocked domains, one per line. "
@@ -242,6 +243,7 @@ mod_doc() ->
                      "The default value is 'none'.")}},
            {cache_lifetime,
             #{value => "pos_integer() | infinity",
+              note => "added in 26.12",
               desc =>
                   ?T("Lifetime of cache entries for jids cache in seconds, i.e. how long entries are kept in cache before they expire."
                      "Default is '5*86400' (5 days).")}},
@@ -258,16 +260,19 @@ mod_doc() ->
                   ?T("If we receive a message we scan for URLs and check if they are in our 'spam_url' blocklist. With this option enabled we will follow potential redirects of otherwise non-blocked URLs to check if one of them might be in our blocklist. This way spammers can not disguise target URLs behind link shorteners so easily. Be aware this creates on outbound connection from ejabberd to any website found in any messages. Default is therefor 'false'.")}},
            {forward_reports,
             #{value => "boolean()",
+              note => "added in 26.12",
               desc =>
                   ?T("Whether to forward spam and abuse reports to the originating server, if "
                      "allowed by reporter. Default is 'true'")}},
            {forward_reports_to_third_party,
             #{value => ?T("[Service]"),
+              note => "added in 26.12",
               desc =>
                   ?T("List of third-party services to forward spam and abuse reports to, if allowed"
                      " by reporter. Default is '[]'.")}},
            {rtbl_exports,
             #{value => "none | auto | [Export]",
+              note => "added in 26.12",
               example =>
                   ["rtbl_exports:",
                    "  - \"rtbl.@HOST@\":",
@@ -283,6 +288,7 @@ mod_doc() ->
                      "Note that when using custom node names and you want to use keyword expansion for your pubsub hostnames, like in the example given, they have to be put in parenthesis (i.e. be a yaml string).")}},
            {rtbl_multi_host_policy,
             #{value => "all | one",
+              note => "added in 26.12",
               desc =>
                   ?T("If there's more than one RTBL service with the same node type configured, "
                      "setting this to 'all' will require that an entry is being blocked if all "

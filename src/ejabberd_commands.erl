@@ -69,6 +69,7 @@ get_commands_spec() ->
     [
         #ejabberd_commands{name = commands_allowed, tags = [documentation],
                            desc = "List of commands allowed in those circumstances",
+                           note = "added in 26.12",
                            module = ?MODULE, function = commands_allowed,
                            result = {commands, {list, {command, string}}}},
         #ejabberd_commands{name = gen_html_doc_for_commands, tags = [documentation],

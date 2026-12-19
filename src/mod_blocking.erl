@@ -28,7 +28,7 @@
 -behaviour(gen_mod).
 
 -protocol({xep, 191, '1.3', '2.1.7', "complete", ""}).
--protocol({xep, 377, '0.4.1', '26.10', "complete", ""}).
+-protocol({xep, 377, '0.4.1', '26.12', "complete", ""}).
 
 -export([start/2, stop/1, reload/3, process_iq/1, depends/2,
 	 disco_features/5, mod_opt_type/1, mod_options/1, mod_doc/0]).
@@ -264,7 +264,9 @@ mod_doc() ->
               "[XEP-0191: Blocking Command]."), "",
            ?T("This module depends on _`mod_privacy`_ where "
               "all the configuration is performed.")],
+      note => "improved in 26.12",
       opts =>
      [{support_reporting,
       #{value => "boolean()",
+        note => "added in 26.12",
        desc => ?T("Whether to support sending SPAM and abuse reports alongside blocking command (XEP-0377). Default 'true'.")}}]}.

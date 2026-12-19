@@ -229,6 +229,7 @@ doc() ->
                  "Unix shell.")}},
        {anonymous_user,
         #{value => "true | false",
+          note => "added in 26.12",
           desc =>
               ?T("When 'true', the rule matches users logged in with "
                  "anonymous authentication (SASL ANONYMOUS or 'login_anon'); "
