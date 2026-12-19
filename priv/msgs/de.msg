@@ -11,7 +11,6 @@
 {"A description of the node","Eine Beschreibung des Knotens"}.
 {"A friendly name for the node","Ein benutzerfreundlicher Name für den Knoten"}.
 {"A fully-featured desktop chat client for Windows and Linux.","Ein funktionsreicher Desktop-Client für Windows und Linux."}.
-{"A lean Jabber/XMPP client for Android. It aims at usability, low overhead and security, and works on low-end Android devices starting with Android 4.0.","Ein schlanker Jabber/XMPP-Client für Android mit Fokus Benutzerfreundlichkeit und Sicherheit. Er funktioniert auch mit langsameren Android-Geräten mit Android 4.0 oder neuer."}.
 {"A lightweight and powerful XMPP client for iPhone and iPad. It provides an easy way to talk and share moments with your friends.","Ein schlanker aber funktionsreicher XMPP-Client für iPhone und iPad. Ein einfacher Weg um mit Deinen Freunden zu kommunizieren und Erinnerungen zu teilen."}.
 {"A modern open-source chat client for iPhone and iPad. It is easy to use and has a clean user interface.","Ein moderner open-source Chatclient für iPhone und iPad mit einfacher und übersichtlicher Benutzeroberfläche."}.
 {"A modern open-source chat client for Mac. It is easy to use and has a clean user interface.","Ein moderner open-source Chatclient für Mac mit einfacher und übersichtlicher Benutzeroberfläche."}.
@@ -23,8 +22,10 @@
 {"Access denied by service policy","Zugriff aufgrund der Dienstrichtlinien verweigert"}.
 {"Access model","Zugriffsmodell"}.
 {"Account doesn't exist","Konto existiert nicht"}.
+{"Account must be authenticated with current password","Konto muss mit dem aktuellen Passwort verfiziert werden"}.
 {"Action on user","Aktion auf Benutzer"}.
 {"Add {{ inviter }} to your contact list","Füge {{ inviter }} zu deiner Kontaktliste hinzu"}.
+{"Add a few specific options to a certain upload host previously defined in the mod_http_upload 'hosts' option. Right now only 'name' and 'vcard' can be defined here. This is similar to the toplevel _`append_host_config`_ option, but in this case it's applied to this module options.","Fügen Sie spezifische Optionen zu einem bestimmten upload host hinzu, welcher zuvor unter mod_http_upload's 'hosts' Option definiert wurde. Momentan können hier nur 'name' und 'vcard' definiert werden. Dies ist vergleichbar mit der toplevel _`append_host_config`_ Option, nur dass es hier auf die Modul-Optionen angewendet wird."}.
 {"Add Contact","Kontakt hinzufügen"}.
 {"Add to contact list","Deiner Kontaktliste hinzufügen"}.
 {"Add User","Benutzer hinzufügen"}.
@@ -284,6 +285,7 @@
 {"It is not allowed to send error messages to the room. The participant (~s) has sent an error message (~s) and got kicked from the room","Es ist nicht erlaubt Fehlermeldungen an den Raum zu senden. Der Teilnehmer (~s) hat eine Fehlermeldung (~s) gesendet und wurde aus dem Raum geworfen"}.
 {"It is not allowed to send private messages of type \"groupchat\"","Es ist nicht erlaubt private Nachrichten des Typs \"groupchat\" zu senden"}.
 {"It is not allowed to send private messages to the conference","Es ist nicht erlaubt private Nachrichten an die Konferenz zu senden"}.
+{"Item Not Found","Eintrag nicht gefunden"}.
 {"Jabber ID","Jabber-ID"}.
 {"January","Januar"}.
 {"JID normalization denied by service policy","JID-Normalisierung aufgrund der Dienstrichtlinien verweigert"}.
@@ -305,6 +307,7 @@
 {"Least significant bits of SHA-256 hash of text should equal hexadecimal label","Niederwertigstes Bit des SHA-256-Hashes des Textes sollte hexadezimalem Label gleichen"}.
 {"leaves the room","verlässt den Raum"}.
 {"List of Hats","Liste aller Hüte"}.
+{"List of stanza ids to retrieve","Liste der abzurufenden Stanza-IDs"}.
 {"List users with hats","Benutzer mit Funktionen auflisten"}.
 {"Log in via web","Via Web anmelden"}.
 {"Logged Out","Abgemeldet"}.
@@ -341,7 +344,6 @@
 {"Moderator privileges required","Moderatorrechte erforderlich"}.
 {"Moderator","Moderator"}.
 {"Moderators Only","nur Moderatoren"}.
-{"Module failed to handle the query","Modul konnte die Anfrage nicht verarbeiten"}.
 {"Monal Logo","Monal Logo"}.
 {"Monday","Montag"}.
 {"Multicast","Multicast"}.
@@ -420,6 +422,7 @@
 {"Old Password:","Altes Passwort:"}.
 {"Online Users","Angemeldete Benutzer"}.
 {"Online","Angemeldet"}.
+{"Only a user, a component or a local service can be a room owner","Nur ein Benutzer, eine Komponenten oder ein lokaler Dienst können Inhaber eines Raums sein"}.
 {"Only collection node owners may associate leaf nodes with the collection","Nur Sammlungsknoten-Besitzer dürfen Blattknoten mit der Sammlung verknüpfen"}.
 {"Only deliver notifications to available users","Benachrichtigungen nur an verfügbare Benutzer schicken"}.
 {"Only <enable/> or <disable/> tags are allowed","Nur <enable/>- oder <disable/>-Tags sind erlaubt"}.
@@ -432,6 +435,8 @@
 {"Only occupants are allowed to send messages to the conference","Nur Teilnehmer dürfen Nachrichten an die Konferenz senden"}.
 {"Only occupants are allowed to send queries to the conference","Nur Teilnehmer dürfen Anfragen an die Konferenz senden"}.
 {"Only publishers may publish","Nur Veröffentlicher dürfen veröffentlichen"}.
+{"Only results after given id","Nur Einträge nach der angegeben ID"}.
+{"Only results before given id","Nur Einträge vor der angegebenen ID"}.
 {"Only service administrators are allowed to send service messages","Nur Service-Administratoren dürfen Servicenachrichten senden"}.
 {"Only those on a whitelist may associate leaf nodes with the collection","Nur jemand auf einer Whitelist darf Blattknoten mit der Sammlung verknüpfen"}.
 {"Only those on a whitelist may subscribe and retrieve items","Nur jemand auf einer Whitelist darf Items abonnieren und abrufen"}.
@@ -664,6 +669,7 @@
 {"Thursday","Donnerstag"}.
 {"Time delay","Zeitverzögerung"}.
 {"Timed out waiting for stream resumption","Zeitüberschreitung beim Warten auf Streamfortsetzung"}.
+{"To continue chatting, you need to enter your new account credentials into your chosen XMPP software.","Um mit dem Chatten zu fortzufahren, musst du deine neuen Anmeldedaten in der XMPP Software deiner Wahl eintragen."}.
 {"To get started, you need to install an app for your platform:","Um loszulegen musst du eine App für deine Platform installieren:"}.
 {"To register, visit ~s","Um sich zu registrieren, besuchen Sie ~s"}.
 {"To start chatting, you need to enter your new account credentials into your chosen XMPP software.","Um mit dem Chatten zu beginnen, musst du deine neuen Anmeldedaten in der XMPP Software deiner Wahl eintragen."}.
@@ -707,6 +713,7 @@
 {"User Management","Benutzerverwaltung"}.
 {"User not allowed to perform an IQ set on another user's vCard.","Benutzer darf kein IQ-set auf die vCard eines anderen ausführen."}.
 {"User removed","Benutzer entfernt"}.
+{"User session is not owned by this connection","Benutzersitzung gehört nicht zu dieser Verbindung"}.
 {"User session not found","Benutzersitzung nicht gefunden"}.
 {"User session terminated","Benutzersitzung beendet"}.
 {"User ~ts","Benutzer ~ts"}.
@@ -760,6 +767,7 @@
 {"XMPP Show Value of XA (Extended Away)","XMPP-Anzeigewert von XA (Extended Away/für längere Zeit abwesend)"}.
 {"XMPP URI of Associated Publish-Subscribe Node","XMPP-URI des verknüpften Publish-Subscribe-Knotens"}.
 {"You are being removed from the room because of a system shutdown","Sie werden wegen einer Systemabschaltung aus dem Raum entfernt"}.
+{"You are not allowed to do this operation","Sie haben nicht die nötigen Rechte für diese Operation"}.
 {"You are not allowed to send private messages","Sie dürfen keine privaten Nachrichten senden"}.
 {"You are not joined to the channel","Sie sind dem Raum nicht beigetreten"}.
 {"You can connect to {{ site_name }} using any XMPP-compatible software. If your preferred software is not listed above, you may still <a href=\"{{ registration_url }}\" tabindex='{{ tabidx }}'>register an account manually</a>.","Du kannst dich mit {{ site_name }} über jede XMPP-kompatible Software verbinden. Sollte deine gewünschte Software hier oben nicht aufgeführt sein, so kannst du zumindest <a href=\"{{ registration_url }}\" tabindex='{{ tabidx }}'>einen Account manuell anlegen</a>."}.
@@ -767,6 +775,7 @@
 {"You can now set up {{ app_name }} and connect it to your new account.","Jetzt kannst du {{ app_name }} einrichten und mit deinem neuen Konto verknüpfen."}.
 {"You can start chatting right away with {{ app_name }}. Let's get started!","Mittels {{ app_name }} kannst du direkt mit dem Chatten loslegen. Auf geht's!"}.
 {"You can suggest a username for the account to be created with this invite.","Du kannst einen Benutzername für das Konto vorschlagen, welches mit dieser Einladung erstellt werden soll."}.
+{"You can transfer this invite to a mobile device by scanning the QR code below with its camera.","Du kannst diese Einladung auf dein Mobilgerät übertragen, indem du den QR-Code hier unten mit dessen Kamera einscannst."}.
 {"You can transfer this invite to your mobile device by scanning a code with your camera.","Du kannst diese Einladung auf dein Mobilgerät übertragen indem du den Code mit Deiner Kamera einscannst."}.
 {"You have been banned from this room","Sie wurden aus diesem Raum verbannt"}.
 {"You have been invited to chat on {{ site_name }}, part of the XMPP secure and decentralized messaging network.","Du wurdest auf <strong>{{ site_name }}</strong> zum Chat eingeladen, Teil des sicheren und dezentralen XMPP-Sofortnachrichten-Netzwerkes."}.
@@ -784,6 +793,7 @@
 {"Your contact offline message queue is full. The message has been discarded.","Die Offline-Nachrichten-Warteschlange Ihres Kontaktes ist voll. Die Nachricht wurde verworfen."}.
 {"Your Invite-Link:","Dein Einladungslink:"}.
 {"Your password is stored encrypted on the server and will not be accessible after you close this page. Keep it safe and never share it with anyone.","Dein Passwort wird verschlüsselt auf dem Server gespeichert und wird nicht mehr im Klartext verfügbar sein, nachdem du diese Seite geschlossen hast. Verwahre es an einem sicheren Ort und teile es mit niemandem!"}.
+{"Your subscription request and/or messages to ~s have been blocked. To unblock your subscription request, solve the proof of work in this message","Ihre Abonnement-Anforderung und/oder Nachrichten an ~s wurden blockiert. Um Ihre Abonnement-Anforderungen freizugeben, müssen sie den proof of work in dieser Nachricht lösen."}.
 {"Your subscription request and/or messages to ~s have been blocked. To unblock your subscription request, visit ~s","Ihre Abonnement-Anforderung und/oder Nachrichten an ~s wurden blockiert. Um Ihre Abonnement-Anforderungen freizugeben, besuchen Sie ~s"}.
 {"Your XMPP account was successfully registered.","Ihr XMPP-Konto wurde erfolgreich registriert."}.
 {"Your XMPP account was successfully unregistered.","Ihr XMPP-Konto wurde erfolgreich entfernt."}.
