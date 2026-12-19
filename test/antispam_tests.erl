@@ -66,7 +66,8 @@ single_cases() ->
       single_test(rtbl_domains_allowed),
       single_test(rtbl_multi_domains),
       single_test(rtbl_exports),
-      single_test(spam_dump_file)]}.
+      single_test(spam_dump_file),
+      single_test(reload_spam_filter_files)]}.
 
 %%%===================================================================
 
@@ -79,7 +80,7 @@ block_by_url(Config) ->
     From = jid:make(<<"spammer">>, <<"localhost">>, <<"spam_client">>),
     To = my_jid(Config),
     is_not_spam(message_hello(<<"spammer">>, <<"localhost">>, Config), Server),
-    is_spam(message(From, To, <<"hello world\nhttps://spam.domain.url">>), Server).
+    is_spam(message(From, To, <<"hello world\nhttps://spam.domain.url/abcdef">>), Server).
 
 blocked_jid_is_cached(Config) ->
     Server = ?config(server, Config),
@@ -311,6 +312,62 @@ spam_dump_file(Config) ->
     ?retry(100,
            100,
            ?match({match, _}, re:run(get_bytes(Filename), <<"A very specific spam message">>))).
+
+reload_spam_filter_files(Config) ->
+    Server = ?config(server, Config),
+    Spammer = jid:make(<<"spammer">>, <<"localhost">>, <<"spam_client">>),
+    To = my_jid(Config),
+    is_spam(message_hello(<<"spammer_jid">>, <<"localhost">>, Config), Server),
+    is_spam(message(Spammer, To, <<"hello world\nhttps://spam.domain.url/abcdef">>), Server),
+    ok = meck:new(file, [passthrough, unstick]),
+    meck:expect(file,
+                open,
+                fun(Filename, Opts) when is_binary(Filename) ->
+                   case filename:basename(Filename) of
+                       <<"spam_urls.txt">> ->
+                           {ok, spam_urls};
+                       <<"spam_jids.txt">> ->
+                           {ok, spam_jids};
+                       Basename ->
+                           ct:pal("basename: ~p", [Basename]),
+                           meck:passthrough([Filename, Opts])
+                   end
+                end),
+    meck:expect(file,
+                close,
+                fun (Atom) when is_atom(Atom) ->
+                        ok;
+                    (Fd) ->
+                        meck:passthrough([Fd])
+                end),
+    meck:expect(file,
+                read_line,
+                [{[spam_urls],
+                  meck:seq([{ok, <<"https://new.spam.domain">>},
+                            {ok, <<"https://foo.com/test(.*)bar">>},
+                            eof])},
+                 {[spam_jids], meck:seq([{ok, <<"new_spammer@", Server/binary>>}, eof])},
+                 {['_'], fun(Fd) -> meck:passthrough([Fd]) end}]),
+    mod_antispam:reload_spam_filter_files(Server),
+    ct:pal("~p",
+           [ets:select(mod_antispam_blocked_urls, [{{{Server, '$1'}, '_', '_'}, [], ['$1']}])]),
+
+    Spammer2 = jid:make(<<"another_spammer">>, <<"localhost">>, <<"spam_client">>),
+    is_not_spam(message(Spammer2, To, <<"hello world\nhttps://spam.domain.url/abcdef">>),
+                Server),
+    is_spam(message(Spammer2, To, <<"hello world\nhttps://new.spam.domain.url/defgh">>),
+            Server),
+
+    is_spam(message(jid:make(<<"yet_another">>, Server, <<>>),
+                    To,
+                    <<"hello world\nhttps://foo.com/test4321bar">>),
+            Server),
+
+    is_not_spam(message_hello(<<"spammer_jid">>, Server, Config), Server),
+    NewSpammer = jid:make(<<"new_spammer">>, Server, <<"aresource">>),
+    is_spam(message(NewSpammer, To, <<"hello world">>), Server),
+
+    meck:unload(file).
 
 %%%===================================================================
 %%% Couple tests
