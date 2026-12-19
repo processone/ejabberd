@@ -7,6 +7,7 @@
 -export([allow_domains_file/1]).
 -export([cache_lifetime/1]).
 -export([cache_size/1]).
+-export([follow_redirect_in_message_urls/1]).
 -export([forward_reports/1]).
 -export([forward_reports_to_third_party/1]).
 -export([rtbl_exports/1]).
@@ -40,6 +41,12 @@ cache_size(Opts) when is_map(Opts) ->
     gen_mod:get_opt(cache_size, Opts);
 cache_size(Host) ->
     gen_mod:get_module_opt(Host, mod_antispam, cache_size).
+
+-spec follow_redirect_in_message_urls(gen_mod:opts() | global | binary()) -> boolean().
+follow_redirect_in_message_urls(Opts) when is_map(Opts) ->
+    gen_mod:get_opt(follow_redirect_in_message_urls, Opts);
+follow_redirect_in_message_urls(Host) ->
+    gen_mod:get_module_opt(Host, mod_antispam, follow_redirect_in_message_urls).
 
 -spec forward_reports(gen_mod:opts() | global | binary()) -> boolean().
 forward_reports(Opts) when is_map(Opts) ->

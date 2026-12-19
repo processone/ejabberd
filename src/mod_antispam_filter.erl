@@ -46,11 +46,16 @@
 -type s2s_in_state() :: ejabberd_s2s_in:state().
 
 -define(HTTPC_TIMEOUT, timer:seconds(3)).
+-define(MAX_REDIRECTS, 20).
 
 %%--------------------------------------------------------------------
 %%| Exported
 
 init_filtering(Host) ->
+    ok =
+        ets_cache:new(cache_tab(redirects),
+                      [{max_size, mod_antispam_opt:cache_size(Host)},
+                       {life_time, mod_antispam_opt:cache_lifetime(Host) * 1000}]),
     ejabberd_hooks:add(s2s_in_handle_info, Host, ?MODULE, s2s_in_handle_info, 90),
     ejabberd_hooks:add(s2s_receive_packet, Host, ?MODULE, s2s_receive_packet, 50),
     ejabberd_hooks:add(sm_receive_packet, Host, ?MODULE, sm_receive_packet, 50).
@@ -166,7 +171,7 @@ check_from(Host, From) ->
 
 -spec check_body(binary(), jid(), binary()) -> ham | spam.
 check_body(Host, From, Body) ->
-    case {extract_urls(Body), extract_jids(Body)} of
+    case {extract_urls(Body, cache_tab(blocked_urls), Host), extract_jids(Body)} of
         {none, none} ->
             ?DEBUG("No JIDs/URLs found in message", []),
             ham;
@@ -197,63 +202,96 @@ filter_body(none, _Set, _From, _Host) ->
     ham.
 
 is_filter_body_match({urls, URLs}, Tab, Host) ->
-    BlockedKeys = ets:select(Tab, [{{{Host, '$1'}, '_', '_'}, [], ['$1']}]),
-    lists:any(
-           fun(URL) ->
-                   lists:any(
-                    fun(Blocked) ->
-                            re:run(URL, Blocked) =/= nomatch
-                    end, BlockedKeys)
-           end,
-      URLs);
+    BlockedURLs = get_blocked_urls(Tab, Host),
+    lists:any(fun(URL) -> is_url_blocked(Host, URL, BlockedURLs) end, URLs);
 is_filter_body_match({jids, JIDs}, Tab, Host) ->
     lists:any(fun(Addr) -> ets_cache:lookup(Tab, {Host, Addr}) =/= error end, JIDs).
+
+get_blocked_urls(Tab, Host) ->
+    ets:select(Tab, [{{{Host, '$1'}, '_', '_'}, [], ['$1']}]).
+
+is_url_blocked(Host, URL, BlockedURLs) ->
+    lists:any(fun(Blocked) -> re:run(URL, Blocked) =/= nomatch end, BlockedURLs)
+    orelse ets_cache:lookup(cache_tab(redirects), {Host, URL}) =/= error.
 
 %%--------------------------------------------------------------------
 %%| Auxiliary
 
--spec extract_urls(binary()) -> {urls, [url()]} | none.
-extract_urls(Body) ->
+-spec extract_urls(binary(), atom(), binary()) -> {urls, [url()]} | none.
+extract_urls(Body, Tab, Host) ->
     RE = <<"https?://\\S+">>,
     Options = [global, {capture, all, binary}],
     case re:run(Body, RE, Options) of
         {match, Captured} when is_list(Captured) ->
-            Urls = resolve_redirects(lists:flatten(Captured)),
-            {urls, Urls};
+            URLs =
+                case mod_antispam_opt:follow_redirect_in_message_urls(Host) of
+                    true ->
+                        resolve_redirects(lists:flatten(Captured), Tab, Host);
+                    false ->
+                        lists:flatten(Captured)
+                end,
+            {urls, URLs};
         nomatch ->
             none
     end.
 
--spec resolve_redirects([url()]) -> [url()].
-resolve_redirects(URLs) ->
-    try do_resolve_redirects(URLs, []) of
-        ResolvedURLs ->
-            ResolvedURLs
-    catch
-        exit:{timeout, _} ->
-            ?WARNING_MSG("Timeout while resolving redirects: ~p", [URLs]),
-            URLs
-    end.
+-spec resolve_redirects([url()], atom(), binary()) -> [url()].
+resolve_redirects(URLs, Tab, Host) ->
+    BlockedURLs = get_blocked_urls(Tab, Host),
+    lists:flatmap(fun(URL) ->
+                     Redirects = do_resolve_redirect(Host, URL, BlockedURLs, {0, []}),
+                     maybe
+                         true ?=
+                             lists:any(fun(Redirect) -> is_url_blocked(Host, Redirect, BlockedURLs)
+                                       end,
+                                       Redirects),
+                         lists:foreach(fun(Redirect) ->
+                                          ets_cache:insert(cache_tab(redirects),
+                                                           {Host, Redirect},
+                                                           #{source => resolve_redirects})
+                                       end,
+                                       Redirects)
+                     end,
+                     Redirects
+                  end,
+                  URLs).
 
--spec do_resolve_redirects([url()], [url()]) -> [url()].
-do_resolve_redirects([], Result) ->
-    Result;
-do_resolve_redirects([URL | Rest], Acc) ->
-    case httpc:request(get,
-                       {URL, [{"user-agent", "mozilla/8.7.1"}]},
-                       [{autoredirect, false}, {timeout, ?HTTPC_TIMEOUT}],
-                       [])
-    of
-        {ok, {{_, StatusCode, _}, Headers, _Body}} when StatusCode >= 300, StatusCode < 400 ->
-            Location = proplists:get_value("location", Headers),
-            case Location == undefined orelse lists:member(Location, Acc) of
-                true ->
-                    do_resolve_redirects(Rest, [URL | Acc]);
-                false ->
-                    do_resolve_redirects([list_to_binary(Location) | Rest], [URL | Acc])
-            end;
-        _Res ->
-            do_resolve_redirects(Rest, [URL | Acc])
+-spec do_resolve_redirect(binary(), url(), [url()], {non_neg_integer(), [url()]}) ->
+                             [url()].
+do_resolve_redirect(_Host, _URL, _, {?MAX_REDIRECTS, URLs}) ->
+    ?INFO_MSG("~p: Max redirects reached for ~p", [?MODULE, URLs]),
+    URLs;
+do_resolve_redirect(Host, URL, BlockedURLs, {Count, URLs}) ->
+    case is_url_blocked(Host, URL, BlockedURLs) of
+        true ->
+            ?DEBUG("URL already blocked: ~s", [URL]),
+            [URL | URLs];
+        false ->
+            try httpc:request(head,
+                              {URL, [{"user-agent", "mozilla/8.7.1"}]},
+                              [{autoredirect, false}, {timeout, ?HTTPC_TIMEOUT}],
+                              [])
+            of
+                {ok, {{_, StatusCode, _}, Headers, _Body}}
+                    when StatusCode >= 300, StatusCode < 400 ->
+                    Location = list_to_binary(proplists:get_value("location", Headers, "")),
+                    case Location == <<>> orelse lists:member(Location, URLs) of
+                        true ->
+                            [URL | URLs];
+                        false ->
+                            ?DEBUG("resolving redirect: ~p ~p", [URL, Location]),
+                            do_resolve_redirect(Host,
+                                                Location,
+                                                BlockedURLs,
+                                                {Count + 1, [URL | URLs]})
+                    end;
+                _Res ->
+                    [URL | URLs]
+            catch
+                exit:{timeout, _} ->
+                    ?WARNING_MSG("Timeout while resolving redirects: ~p", [URLs]),
+                    [URL | URLs]
+            end
     end.
 
 -spec extract_jids(binary()) -> {jids, [ljid()]} | none.

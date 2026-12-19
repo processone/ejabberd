@@ -152,6 +152,8 @@ mod_opt_type(cache_lifetime) ->
     econf:pos_int(infinity);
 mod_opt_type(cache_size) ->
     econf:pos_int(infinity);
+mod_opt_type(follow_redirect_in_message_urls) ->
+    econf:bool();
 mod_opt_type(forward_reports) ->
     econf:bool();
 mod_opt_type(forward_reports_to_third_party) ->
@@ -196,6 +198,7 @@ mod_options(_Host) ->
      {allow_domains_file, none},
      {cache_lifetime, ?DEFAULT_CACHE_LIFETIME},
      {cache_size, ?DEFAULT_CACHE_SIZE},
+     {follow_redirect_in_message_urls, false},
      {forward_reports, true},
      {forward_reports_to_third_party, []},
      {rtbl_exports, none},
@@ -249,6 +252,10 @@ mod_doc() ->
                      "If that limit is exceeded, the least recently used "
                      "entries are removed from the cache. "
                      "The default value is '10000'.")}},
+           {follow_redirect_in_message_urls,
+            #{value => "boolean()",
+              desc =>
+                  ?T("If we receive a message we scan for URLs and check if they are in our 'spam_url' blocklist. With this option enabled we will follow potential redirects of otherwise non-blocked URLs to check if one of them might be in our blocklist. This way spammers can not disguise target URLs behind link shorteners so easily. Be aware this creates on outbound connection from ejabberd to any website found in any messages. Default is therefor 'false'.")}},
            {forward_reports,
             #{value => "boolean()",
               desc =>
