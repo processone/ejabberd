@@ -52,6 +52,10 @@
 %%| Exported
 
 init_filtering(Host) ->
+    ok =
+        ets_cache:new(cache_tab(redirects),
+                      [{max_size, mod_antispam_opt:cache_size(Host)},
+                       {life_time, mod_antispam_opt:cache_lifetime(Host) * 1000}]),
     ejabberd_hooks:add(s2s_in_handle_info, Host, ?MODULE, s2s_in_handle_info, 90),
     ejabberd_hooks:add(s2s_receive_packet, Host, ?MODULE, s2s_receive_packet, 50),
     ejabberd_hooks:add(sm_receive_packet, Host, ?MODULE, sm_receive_packet, 50).
@@ -199,15 +203,16 @@ filter_body(none, _Set, _From, _Host) ->
 
 is_filter_body_match({urls, URLs}, Tab, Host) ->
     BlockedURLs = get_blocked_urls(Tab, Host),
-    lists:any(fun(URL) -> is_url_blocked(URL, BlockedURLs) end, URLs);
+    lists:any(fun(URL) -> is_url_blocked(Host, URL, BlockedURLs) end, URLs);
 is_filter_body_match({jids, JIDs}, Tab, Host) ->
     lists:any(fun(Addr) -> ets_cache:lookup(Tab, {Host, Addr}) =/= error end, JIDs).
 
 get_blocked_urls(Tab, Host) ->
     ets:select(Tab, [{{{Host, '$1'}, '_', '_'}, [], ['$1']}]).
 
-is_url_blocked(URL, BlockedURLs) ->
-    lists:any(fun(Blocked) -> re:run(URL, Blocked) =/= nomatch end, BlockedURLs).
+is_url_blocked(Host, URL, BlockedURLs) ->
+    lists:any(fun(Blocked) -> re:run(URL, Blocked) =/= nomatch end, BlockedURLs)
+    orelse ets_cache:lookup(cache_tab(redirects), {Host, URL}) =/= error.
 
 %%--------------------------------------------------------------------
 %%| Auxiliary
@@ -233,64 +238,31 @@ extract_urls(Body, Tab, Host) ->
 -spec resolve_redirects([url()], atom(), binary()) -> [url()].
 resolve_redirects(URLs, Tab, Host) ->
     BlockedURLs = get_blocked_urls(Tab, Host),
-    lists:flatmap(
-      fun(URL) ->
-              Redirects = do_resolve_redirect(URL, BlockedURLs, {0, []}),
-              maybe
-                  true ?= lists:any(
-                            fun(Redirect) ->
-                                    is_url_blocked(Redirect, BlockedURLs)
-                            end, Redirects),
-                  lists:foreach(
-                    fun(Redirect) ->
-                            ets_cache:insert(Tab, {Host, re_escape(Redirect)}, #{source => resolve_redirects})
-                    end, Redirects)
-              end,
-              Redirects
-      end, URLs).
+    lists:flatmap(fun(URL) ->
+                     Redirects = do_resolve_redirect(Host, URL, BlockedURLs, {0, []}),
+                     maybe
+                         true ?=
+                             lists:any(fun(Redirect) -> is_url_blocked(Host, Redirect, BlockedURLs)
+                                       end,
+                                       Redirects),
+                         lists:foreach(fun(Redirect) ->
+                                          ets_cache:insert(cache_tab(redirects),
+                                                           {Host, Redirect},
+                                                           #{source => resolve_redirects})
+                                       end,
+                                       Redirects)
+                     end,
+                     Redirects
+                  end,
+                  URLs).
 
-re_escape(Binary) ->
-    list_to_binary([maybe_escape_char(X) || <<X:1/binary>> <= Binary]).
-
--define(escape(X), <<"\\", X/binary>>).
-
-maybe_escape_char(X = <<".">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"*">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"+">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"?">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"^">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"$">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"|">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"(">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<")">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"[">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"]">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"{">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"}">>) ->
-    ?escape(X);
-maybe_escape_char(X = <<"\\">>) ->
-    ?escape(X);
-maybe_escape_char(X) ->
-    X.
-
--spec do_resolve_redirect(url(), [url()], {non_neg_integer(), [url()]}) -> [url()].
-do_resolve_redirect(_URL, _, {?MAX_REDIRECTS, URLs}) ->
+-spec do_resolve_redirect(binary(), url(), [url()], {non_neg_integer(), [url()]}) ->
+                             [url()].
+do_resolve_redirect(_Host, _URL, _, {?MAX_REDIRECTS, URLs}) ->
     ?INFO_MSG("~p: Max redirects reached for ~p", [?MODULE, URLs]),
     URLs;
-do_resolve_redirect(URL, BlockedURLs, {Count, URLs}) ->
-    case is_url_blocked(URL, BlockedURLs) of
+do_resolve_redirect(Host, URL, BlockedURLs, {Count, URLs}) ->
+    case is_url_blocked(Host, URL, BlockedURLs) of
         true ->
             ?DEBUG("URL already blocked: ~s", [URL]),
             [URL | URLs];
@@ -308,7 +280,10 @@ do_resolve_redirect(URL, BlockedURLs, {Count, URLs}) ->
                             [URL | URLs];
                         false ->
                             ?DEBUG("resolving redirect: ~p ~p", [URL, Location]),
-                            do_resolve_redirect(Location, BlockedURLs, {Count + 1, [URL | URLs]})
+                            do_resolve_redirect(Host,
+                                                Location,
+                                                BlockedURLs,
+                                                {Count + 1, [URL | URLs]})
                     end;
                 _Res ->
                     [URL | URLs]
