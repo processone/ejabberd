@@ -22,6 +22,7 @@
 {"Access denied by service policy","Accés denegat per la política del servei"}.
 {"Access model","Model d'Accés"}.
 {"Account doesn't exist","El compte no existeix"}.
+{"Account must be authenticated with current password","El compte ha d'estar autenticat amb la contrasenya actual"}.
 {"Action on user","Acció en l'usuari"}.
 {"Add {{ inviter }} to your contact list","Afegir {{ inviter }} a la teua llista de contactes"}.
 {"Add a few specific options to a certain upload host previously defined in the mod_http_upload 'hosts' option. Right now only 'name' and 'vcard' can be defined here. This is similar to the toplevel _`append_host_config`_ option, but in this case it's applied to this module options.","Afegix algunes opcions específiques a un domini previament definit en la opció 'hosts' de mod_http_upload. Actualment nomes es pot definir 'name' i 'vcard'. Aixó es similar a l'opció _`append_host_config`_, però en este cas s'aplica a les opcions d'este module."}.
@@ -284,6 +285,7 @@
 {"It is not allowed to send error messages to the room. The participant (~s) has sent an error message (~s) and got kicked from the room","No està permés enviar missatges d'error a la sala. El participant (~s) ha enviat un missatge d'error (~s) i ha sigut expulsat de la sala"}.
 {"It is not allowed to send private messages of type \"groupchat\"","No està permés enviar missatges del tipus \"groupchat\""}.
 {"It is not allowed to send private messages to the conference","No està permès l'enviament de missatges privats a la sala"}.
+{"Item Not Found","Element No Trobat"}.
 {"Jabber ID","ID Jabber"}.
 {"January","Gener"}.
 {"JID normalization denied by service policy","S'ha denegat la normalització del JID per política del servei"}.
@@ -305,6 +307,7 @@
 {"Least significant bits of SHA-256 hash of text should equal hexadecimal label","Els bits menys significants del hash SHA-256 del text deurien ser iguals a l'etiqueta hexadecimal"}.
 {"leaves the room","surt de la sala"}.
 {"List of Hats","Llista de barrets"}.
+{"List of stanza ids to retrieve","Llista de IDs de paquets a recuperar"}.
 {"List users with hats","Llista d'usuaris amb barrets"}.
 {"Log in via web","Entrar usant la web"}.
 {"Logged Out","Desconectat"}.
@@ -341,7 +344,6 @@
 {"Moderator privileges required","Es necessita tenir privilegis de moderador"}.
 {"Moderator","Moderador"}.
 {"Moderators Only","Només moderadors"}.
-{"Module failed to handle the query","El modul ha fallat al gestionar la petició"}.
 {"Monal Logo","Logo de Monal"}.
 {"Monday","Dilluns"}.
 {"Multicast","Multicast"}.
@@ -420,6 +422,7 @@
 {"Old Password:","Antiga contrasenya:"}.
 {"Online Users","Usuaris conectats"}.
 {"Online","Connectat"}.
+{"Only a user, a component or a local service can be a room owner","Només un usuari, un component o un servei local poden ser propietaris d'una sala"}.
 {"Only collection node owners may associate leaf nodes with the collection","Només els propietaris de la col·lecció de nodes poden associar nodes fulla amb la col·lecció"}.
 {"Only deliver notifications to available users","Sols enviar notificacions als usuaris disponibles"}.
 {"Only <enable/> or <disable/> tags are allowed","Només es permeten etiquetes <enable/> o <disable/>"}.
@@ -432,6 +435,8 @@
 {"Only occupants are allowed to send messages to the conference","Sols els ocupants poden enviar missatges a la sala"}.
 {"Only occupants are allowed to send queries to the conference","Sols els ocupants poden enviar sol·licituds a la sala"}.
 {"Only publishers may publish","Només els publicadors poden publicar"}.
+{"Only results after given id","Només resultats posteriors al ID proporcionat"}.
+{"Only results before given id","Només resultats anteriors al ID proporcionat"}.
 {"Only service administrators are allowed to send service messages","Sols els administradors del servei tenen permís per a enviar missatges de servei"}.
 {"Only those on a whitelist may associate leaf nodes with the collection","Només qui estiga a una llista blanca pot associar nodes fulla amb la col·lecció"}.
 {"Only those on a whitelist may subscribe and retrieve items","Només qui estiga a una llista blanca pot subscriure's i recuperar elements"}.
@@ -677,7 +682,7 @@
 {"Too many <list/> elements","N'hi ha massa elements <list/>"}.
 {"Too many (~p) failed authentications from this IP address (~s). The address will be unblocked at ~s UTC","Massa autenticacions (~p) han fallat des d'aquesta adreça IP (~s). L'adreça serà desbloquejada en ~s UTC"}.
 {"Too many receiver fields were specified","S'han especificat massa camps de receptors"}.
-{"Too many unacked stanzas","Massa missatges sense haver reconegut la seva recepció"}.
+{"Too many unacked stanzas","Massa paquets sense haver reconegut la seva recepció"}.
 {"Too many users in this conference","N'hi ha massa usuaris en esta sala de conferència"}.
 {"Traffic rate limit is exceeded","El límit de tràfic ha sigut sobrepassat"}.
 {"~ts's MAM Archive","Arxiu MAM de ~ts"}.
@@ -708,6 +713,7 @@
 {"User Management","Gestió d'Usuaris"}.
 {"User not allowed to perform an IQ set on another user's vCard.","L'usuari no te permis per a modificar la vCard d'altre usuari."}.
 {"User removed","Usuari borrat"}.
+{"User session is not owned by this connection","La sessió d'usuari no pertany a esta conexió"}.
 {"User session not found","Sessió d'usuari no trobada"}.
 {"User session terminated","Sessió d'usuari terminada"}.
 {"User ~ts","Usuari ~ts"}.
@@ -761,6 +767,7 @@
 {"XMPP Show Value of XA (Extended Away)","Valor 'show' de XMPP: XA (Molt Ausent)"}.
 {"XMPP URI of Associated Publish-Subscribe Node","URI XMPP del Node Associat Publish-Subscribe"}.
 {"You are being removed from the room because of a system shutdown","Has sigut expulsat de la sala perquè el sistema va a apagar-se"}.
+{"You are not allowed to do this operation","No tens permés realitzar esta operació"}.
 {"You are not allowed to send private messages","No tens permés enviar missatges privats"}.
 {"You are not joined to the channel","No t'has unit al canal"}.
 {"You can connect to {{ site_name }} using any XMPP-compatible software. If your preferred software is not listed above, you may still <a href=\"{{ registration_url }}\" tabindex='{{ tabidx }}'>register an account manually</a>.","Pots connectar-te a {{ site_name }} usant qualsevol programa compatible amb XMPP. Si el teu programa preferit no està en esta llista, pots <a href=\"{{ registration_url }}\" tabindex='{{ tabidx }}'>registrarte el teu compte manualment</a>."}.
@@ -782,10 +789,11 @@
 {"You need a client that supports x:data and CAPTCHA to register","Necessites un client amb suport x:data i de CAPTCHA para poder registrar-te"}.
 {"You need a client that supports x:data to register the nickname","Necessites un client amb suport x:data per a poder registrar el sobrenom"}.
 {"You need an x:data capable client to search","Necessites un client amb suport x:data per a poder buscar"}.
-{"Your active privacy list has denied the routing of this stanza.","La teva llista de privacitat activa ha denegat l'encaminament d'aquesta stanza."}.
+{"Your active privacy list has denied the routing of this stanza.","La teva llista de privacitat activa ha denegat l'encaminament d'aquest paquet."}.
 {"Your contact offline message queue is full. The message has been discarded.","La teua cua de missatges offline és plena. El missatge ha sigut descartat."}.
 {"Your Invite-Link:","El teu Enllaç-Invitació:"}.
 {"Your password is stored encrypted on the server and will not be accessible after you close this page. Keep it safe and never share it with anyone.","La teva contrasenya es guardarà xifrada al servidor, i no serà accessible una vegada que tanques esta pàgina. Mantin la contrasenya segura i no la compartis amb ningú mes."}.
+{"Your subscription request and/or messages to ~s have been blocked. To unblock your subscription request, solve the proof of work in this message","La teua petició de subscripció i/o missatges a ~s han sigut bloquejats. Per a desbloquejar-los, resol la proba de treball d'este missatge"}.
 {"Your subscription request and/or messages to ~s have been blocked. To unblock your subscription request, visit ~s","La teua petició de subscripció i/o missatges a ~s han sigut bloquejats. Per a desbloquejar-los, visita ~s"}.
 {"Your XMPP account was successfully registered.","El teu compte XMPP ha sigut creat correctament."}.
 {"Your XMPP account was successfully unregistered.","El teu compte XMPP ha sigut esborrat correctament."}.

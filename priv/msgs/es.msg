@@ -22,6 +22,7 @@
 {"Access denied by service policy","Acceso denegado por la política del servicio"}.
 {"Access model","Modelo de Acceso"}.
 {"Account doesn't exist","La cuenta no existe"}.
+{"Account must be authenticated with current password","La cuenta debe estar autenticada con la contraseña actual"}.
 {"Action on user","Acción en el usuario"}.
 {"Add {{ inviter }} to your contact list","Añade {{ inviter }} a tu lista de contactos"}.
 {"Add a few specific options to a certain upload host previously defined in the mod_http_upload 'hosts' option. Right now only 'name' and 'vcard' can be defined here. This is similar to the toplevel _`append_host_config`_ option, but in this case it's applied to this module options.","Añade algunas opciones específicas a un dominio previamente definido en la opción 'hosts' de mod_http_upload. Actualmente solo se pueden definir 'name' y 'vcard'. Esto es similar a la opción _`append_host_config`_, pero en este caso se aplica a las opciones de este módulo."}.
@@ -284,6 +285,7 @@
 {"It is not allowed to send error messages to the room. The participant (~s) has sent an error message (~s) and got kicked from the room","No está permitido enviar mensajes de error a la sala. Este participante (~s) ha enviado un mensaje de error (~s) y fue expulsado de la sala"}.
 {"It is not allowed to send private messages of type \"groupchat\"","No está permitido enviar mensajes privados del tipo \"groupchat\""}.
 {"It is not allowed to send private messages to the conference","Impedir el envio de mensajes privados a la sala"}.
+{"Item Not Found","Elemento No Encontrado"}.
 {"Jabber ID","Jabber ID"}.
 {"January","Enero"}.
 {"JID normalization denied by service policy","Se ha denegado la normalización del JID por política del servicio"}.
@@ -305,6 +307,7 @@
 {"Least significant bits of SHA-256 hash of text should equal hexadecimal label","Los bits menos significativos del hash SHA-256 del texto deberían ser iguales a la etiqueta hexadecimal"}.
 {"leaves the room","sale de la sala"}.
 {"List of Hats","Lista de sombreros"}.
+{"List of stanza ids to retrieve","Lista de ids de paquetes a recuperar"}.
 {"List users with hats","Listar usuarios con sombreros"}.
 {"Log in via web","Entrar usando la web"}.
 {"Logged Out","Desconectad@"}.
@@ -341,7 +344,6 @@
 {"Moderator privileges required","Se necesita privilegios de moderador"}.
 {"Moderator","Moderador"}.
 {"Moderators Only","Solo moderadores"}.
-{"Module failed to handle the query","El módulo falló al gestionar la petición"}.
 {"Monal Logo","Logo de Monal"}.
 {"Monday","Lunes"}.
 {"Multicast","Multidifusión"}.
@@ -420,6 +422,7 @@
 {"Old Password:","Contraseña antigua:"}.
 {"Online Users","Usuarios conectados"}.
 {"Online","Conectado"}.
+{"Only a user, a component or a local service can be a room owner","Solamente un usuario, un componente o un servicio local puede ser dueño de una sala"}.
 {"Only collection node owners may associate leaf nodes with the collection","Solo los dueños e la colección de nodos pueden asociar nodos hoja a la colección"}.
 {"Only deliver notifications to available users","Solo enviar notificaciones a los usuarios disponibles"}.
 {"Only <enable/> or <disable/> tags are allowed","Solo se permiten las etiquetas <enable/> o <disable/>"}.
@@ -432,6 +435,8 @@
 {"Only occupants are allowed to send messages to the conference","Solo los ocupantes pueden enviar mensajes a la sala"}.
 {"Only occupants are allowed to send queries to the conference","Solo los ocupantes pueden enviar solicitudes a la sala"}.
 {"Only publishers may publish","Solo los publicadores pueden publicar"}.
+{"Only results after given id","Solamente resultados posteriores al ID proporcionado"}.
+{"Only results before given id","Solamente resultados anteriores al ID proporcionado"}.
 {"Only service administrators are allowed to send service messages","Solo los administradores del servicio tienen permiso para enviar mensajes de servicio"}.
 {"Only those on a whitelist may associate leaf nodes with the collection","Solo quienes están en una lista blanca pueden asociar nodos hoja a la colección"}.
 {"Only those on a whitelist may subscribe and retrieve items","Solo quienes están en una lista blanca pueden suscribirse y recibir elementos"}.
@@ -569,8 +574,8 @@
 {"Specify the access model","Especifica el modelo de acceso"}.
 {"Specify the event message type","Especifica el tipo del mensaje de evento"}.
 {"Specify the publisher model","Especificar el modelo del publicante"}.
-{"Stanza id is not valid","El identificador de la estrofa no es válido"}.
-{"Stanza ID","ID del paquete"}.
+{"Stanza id is not valid","El identificador de paquete no es válido"}.
+{"Stanza ID","ID de paquete"}.
 {"Startpage","Página de inicio"}.
 {"Statically specify a replyto of the node owner(s)","Especificar de forma estática un 'replyto' de dueño(s) del nodo"}.
 {"Step 1: Download and install {{ app_name }}","Paso 1: Descarga e instala {{ app_name }}"}.
@@ -677,7 +682,7 @@
 {"Too many <list/> elements","Demasiados elementos <list/>"}.
 {"Too many (~p) failed authentications from this IP address (~s). The address will be unblocked at ~s UTC","Demasiadas (~p) autenticaciones fallidas de esta dirección IP (~s). La dirección será desbloqueada en ~s UTC"}.
 {"Too many receiver fields were specified","Se han especificado demasiados campos de destinatario"}.
-{"Too many unacked stanzas","Demasiados mensajes sin haber reconocido recibirlos"}.
+{"Too many unacked stanzas","Demasiados paquetes sin haber reconocido recibirlos"}.
 {"Too many users in this conference","Demasiados usuarios en esta sala"}.
 {"Traffic rate limit is exceeded","Se ha excedido el límite de tráfico"}.
 {"~ts's MAM Archive","Archivo MAM de ~ts"}.
@@ -708,6 +713,7 @@
 {"User Management","Administración de usuarios"}.
 {"User not allowed to perform an IQ set on another user's vCard.","No se permite al usuario realizar un IQ establecido en la vCard de otro usuario."}.
 {"User removed","Usuario eliminado"}.
+{"User session is not owned by this connection","La sesión del usuario no pertenece a esta conexión"}.
 {"User session not found","Sesión de usuario no encontrada"}.
 {"User session terminated","Sesión de usuario terminada"}.
 {"User ~ts","Usuario ~ts"}.
@@ -761,6 +767,7 @@
 {"XMPP Show Value of XA (Extended Away)","Valor 'Show' de XMPP: XA (Ausente Extendido)"}.
 {"XMPP URI of Associated Publish-Subscribe Node","URI XMPP del Nodo Asociado de Publicar-Subscribir"}.
 {"You are being removed from the room because of a system shutdown","Estás siendo expulsado de la sala porque el sistema se va a detener"}.
+{"You are not allowed to do this operation","No tienes permitido realizar esta operación"}.
 {"You are not allowed to send private messages","No tienes permitido enviar mensajes privados"}.
 {"You are not joined to the channel","No has entrado en el canal"}.
 {"You can connect to {{ site_name }} using any XMPP-compatible software. If your preferred software is not listed above, you may still <a href=\"{{ registration_url }}\" tabindex='{{ tabidx }}'>register an account manually</a>.","Puedes conectarte a {{ site_name }} usando cualquier programa compatible con XMPP. Si tu programa preferido no está en esta lista, puedes <a href=\"{{ registration_url }}\" tabindex='{{ tabidx }}'>registrarte una cuenta manualmente</a>."}.
@@ -786,6 +793,7 @@
 {"Your contact offline message queue is full. The message has been discarded.","Tu cola de mensajes diferidos de contactos está llena. El mensaje se ha descartado."}.
 {"Your Invite-Link:","Tu Enlace-Invitación:"}.
 {"Your password is stored encrypted on the server and will not be accessible after you close this page. Keep it safe and never share it with anyone.","Tu contraseña se guardará cifrada en el servidor, y no será accesible una vez que cierres esta página. Mantenla segura y no la compartas con nadie más."}.
+{"Your subscription request and/or messages to ~s have been blocked. To unblock your subscription request, solve the proof of work in this message","Tu petición de suscripción y/o mensajes a ~s han sido bloqueados. Para desbloquear tu petición de suscripción, resuelve la prueba de trabajo de este mensaje"}.
 {"Your subscription request and/or messages to ~s have been blocked. To unblock your subscription request, visit ~s","Tu petición de suscripción y/o mensajes a ~s ha sido bloqueado. Para desbloquear tu petición de suscripción visita ~s"}.
 {"Your XMPP account was successfully registered.","Tu cuenta XMPP se ha registrado correctamente."}.
 {"Your XMPP account was successfully unregistered.","Tu cuenta XMPP se ha borrado correctamente."}.
