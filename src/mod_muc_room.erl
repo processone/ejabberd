@@ -61,6 +61,7 @@
 	 subscribe/4,
 	 unsubscribe/2,
 	 is_subscribed/2,
+	 is_subscriber/2,
 	 get_subscribers/1,
 	 service_message/2,
 	 get_disco_item/4,
@@ -82,6 +83,8 @@
 	 handle_info/3,
 	 terminate/3,
 	 code_change/4]).
+
+-deprecated([{is_occupant_or_admin, 2}]).
 
 -include("logger.hrl").
 -include_lib("xmpp/include/xmpp.hrl").
@@ -1632,7 +1635,7 @@ is_subscriber(JID, StateData) ->
     LJID = jid:tolower(jid:remove_resource(JID)),
     muc_subscribers_is_key(LJID, StateData#state.muc_subscribers).
 
-%% Check if the user is occupant of the room, or at least is an admin or owner.
+%% Check if the user is occupant of the room, or at least is member/admin/owner.
 -spec is_occupant_or_admin(jid(), state()) -> boolean().
 is_occupant_or_admin(JID, StateData) ->
     FAffiliation = get_affiliation(JID, StateData),

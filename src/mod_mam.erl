@@ -677,7 +677,7 @@ muc_process_iq(#iq{type = T, lang = Lang,
 	       MUCState)
   when (T == set andalso (NS /= ?NS_MAM_TMP)) orelse
        (T == get andalso NS == ?NS_MAM_TMP) ->
-    case may_enter_room(From, MUCState) of
+    case may_enter_room(From, IQ, MUCState) of
 	true ->
 	    LServer = MUCState#state.server_host,
 	    Role = mod_muc_room:get_role(From, MUCState),
@@ -1237,17 +1237,55 @@ is_archived(Pkt, LServer) ->
 	    false
     end.
 
--spec may_enter_room(jid(), mod_muc_room:state()) -> boolean().
+%% @format-begin
+-spec may_enter_room(jid(), iq(), mod_muc_room:state()) -> boolean().
 may_enter_room(From,
-	       #state{config = #config{password_protected = true}} = MUCState) ->
-	% For password protected rooms, let's also restrict acces to people who
-	% are members or already in a room
-    mod_muc_room:is_occupant_or_admin(From, MUCState);
-may_enter_room(From,
-	       #state{config = #config{members_only = false}} = MUCState) ->
-    mod_muc_room:get_affiliation(From, MUCState) /= outcast;
-may_enter_room(From, MUCState) ->
-    mod_muc_room:is_occupant_or_admin(From, MUCState).
+               #iq{sub_els = SubEls},
+               #state{config =
+                          #config{members_only = MembersOnly,
+                                  password_protected = PasswordProtected,
+                                  password = Password}} =
+                   MUCState) ->
+    Affiliation = mod_muc_room:get_affiliation(From, MUCState),
+    Role = mod_muc_room:get_role(From, MUCState),
+    OccupantOrAdmin = Role /= none orelse Affiliation == admin orelse Affiliation == owner,
+    OccupantOrMember = OccupantOrAdmin orelse Affiliation == member,
+    UserPass =
+        case SubEls of
+            %% If xmpp library is patched, we could enable this:
+            %% [#mam_query{muc = #muc{password = UserPassword}}] ->
+            %%    UserPassword;
+            _ ->
+                password_not_provided
+        end,
+    IsSubscriber = mod_muc_room:is_subscriber(From, MUCState),
+    maybe
+        true ?=
+            case MembersOnly of
+                false ->
+                    true;
+                true ->
+                    OccupantOrMember
+            end,
+        true ?=
+            case {PasswordProtected, Password, UserPass, IsSubscriber} of
+                {false, _, _, _} ->
+                    true;
+                {true, P, P, _} ->
+                    true;
+                {true, _, password_not_provided, true} ->
+                    true;
+                {true, _, password_not_provided, false} ->
+                    OccupantOrAdmin;
+                {true, P1, P2, _} when P1 /= P2 ->
+                    false
+            end,
+        true ?= Affiliation /= outcast
+    else
+        false ->
+            false
+    end.
+%% @format-end
 
 -spec store_msg(message(), binary(), binary(), jid(), send | recv)
       -> ok | pass | any().
