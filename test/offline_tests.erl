@@ -142,8 +142,10 @@ unsupported_iq(Config) ->
 %%%===================================================================
 %%% Master-slave tests
 %%%===================================================================
-master_slave_cases(_DB) ->
+master_slave_cases(DB) ->
     {offline_master_slave, [sequence],
+     %% commit_timeout stalls the pop's commit with a PostgreSQL trigger
+     [master_slave_test(commit_timeout) || DB == pgsql] ++
      [master_slave_test(flex),
       master_slave_test(send_all),
       master_slave_test(from_mam),
@@ -321,6 +323,65 @@ send_all_slave(Config) ->
 	      #delay{from = ServerJID} = xmpp:get_subtag(RecvMsg, #delay{})
       end, Deliver),
     disconnect(Config).
+
+%% A spool pop must not delete messages it doesn't deliver. Here the pop's
+%% commit outlasts what ejabberd_sql waits for (a deferred trigger sleeps 3 s
+%% in it, with sql_query_timeout lowered to 2 s), as when Postgres stalls on
+%% a WAL flush: the database commits, the caller gets an error. All three
+%% messages must still arrive once, and none may be left in the spool.
+commit_timeout_master(Config) ->
+    Server = ?config(server, Config),
+    Peer = ?config(peer, Config),
+    BarePeer = jid:remove_resource(Peer),
+    {PeerUser, _, _} = jid:tolower(Peer),
+    wait_for_slave(Config),
+    lists:foreach(
+      fun(I) ->
+	      send(Config, #message{to = BarePeer, type = chat,
+				    body = xmpp:mk_text(integer_to_binary(I))})
+      end, [1, 2, 3]),
+    ok = wait_for_complete(Config, 3),
+    Timeout = ejabberd_config:get_option({sql_query_timeout, Server}),
+    ok = stall_spool_commit(Server, PeerUser),
+    ok = ejabberd_config:set_option({sql_query_timeout, Server}, 2000),
+    suite:put_event(Config, stalled),
+    Relay = ?config(event_relay, Config),
+    %% Restore the timeout and drop the trigger even if the slave fails
+    Done = receive {event, done, Relay} -> done after 60000 -> timeout end,
+    ok = ejabberd_config:set_option({sql_query_timeout, Server}, Timeout),
+    ok = unstall_spool_commit(Server),
+    done = Done,
+    disconnect(Config).
+
+commit_timeout_slave(Config) ->
+    {U, S, _} = jid:tolower(my_jid(Config)),
+    #presence{} = send_recv(Config, #presence{}),
+    send(Config, #presence{type = unavailable}),
+    %% The server handles our stanzas in order: once this IQ is answered, the
+    %% unavailable presence has been applied and the master's messages go
+    %% to the spool rather than to us
+    #iq{type = result} =
+	send_recv(Config, #iq{type = get, to = server_jid(Config),
+			      sub_els = [#disco_info{}]}),
+    wait_for_master(Config),
+    stalled = get_event(Config),
+    ct:comment("Popping the spool with its commit stalled"),
+    %% Not send_recv: on CT's pgsql host (one SQL worker, sessions in SQL)
+    %% the crash that loses the messages also loses this presence's echo
+    send(Config, #presence{}),
+    Bodies = recv_bodies(3, 6000),
+    ct:comment("Waiting for the stalled commit to finish"),
+    Left = wait_for_spool_rows(S, U, 0, 5000),
+    suite:put_event(Config, done),
+    case {Bodies, Left} of
+	{[<<"1">>, <<"2">>, <<"3">>], 0} -> ok;
+	_ -> clean(Config)
+    end,
+    {[<<"1">>, <<"2">>, <<"3">>], 0} = {Bodies, Left},
+    ct:comment("Checking nothing came twice"),
+    receive #message{} = Dup -> ct:fail({duplicate, Dup}) after 500 -> ok end,
+    receive #presence{} -> ok after 1000 -> ct:fail(no_presence_echo) end,
+    clean(disconnect(Config)).
 
 %%%===================================================================
 %%% Internal functions
@@ -536,3 +597,71 @@ message_iterator(Config) ->
 
 rand_string() ->
     integer_to_binary(p1_rand:uniform((1 bsl 31)-1)).
+
+%% Makes a commit that deleted User's spool rows sleep 3 s (once per
+%% transaction). The user name is dollar-quoted, so it needs no escaping.
+stall_spool_commit(Host, User) ->
+    nomatch = binary:match(User, <<"$u$">>),
+    ok = unstall_spool_commit(Host),
+    {updated, _} =
+	ejabberd_sql:sql_query(
+	  Host,
+	  <<"CREATE FUNCTION offline_tests_stall_commit() RETURNS trigger"
+	    " LANGUAGE plpgsql AS $f$ BEGIN"
+	    " IF current_setting('offline_tests.stalled', true)"
+	    " IS DISTINCT FROM 'yes' THEN"
+	    " PERFORM set_config('offline_tests.stalled', 'yes', true);"
+	    " PERFORM pg_sleep(3);"
+	    " END IF;"
+	    " RETURN NULL;"
+	    " END $f$">>),
+    {updated, _} =
+	ejabberd_sql:sql_query(
+	  Host,
+	  <<"CREATE CONSTRAINT TRIGGER offline_tests_stall_commit"
+	    " AFTER DELETE ON spool DEFERRABLE INITIALLY DEFERRED FOR EACH ROW"
+	    " WHEN (OLD.username = $u$", User/binary, "$u$)"
+	    " EXECUTE PROCEDURE offline_tests_stall_commit()">>),
+    ok.
+
+unstall_spool_commit(Host) ->
+    {updated, _} =
+	ejabberd_sql:sql_query(
+	  Host, <<"DROP TRIGGER IF EXISTS offline_tests_stall_commit ON spool">>),
+    {updated, _} =
+	ejabberd_sql:sql_query(
+	  Host, <<"DROP FUNCTION IF EXISTS offline_tests_stall_commit()">>),
+    ok.
+
+%% Counted in the database: mod_offline's cached count can be stale here
+spool_rows(Host, User) ->
+    nomatch = binary:match(User, <<"$u$">>),
+    {selected, _, [[N]]} =
+	ejabberd_sql:sql_query(
+	  Host, <<"SELECT count(*) FROM spool WHERE username = $u$",
+		  User/binary, "$u$">>),
+    binary_to_integer(N).
+
+wait_for_spool_rows(Host, User, Want, Timeout) ->
+    case spool_rows(Host, User) of
+	Want -> Want;
+	N when Timeout =< 0 -> N;
+	_ ->
+	    timer:sleep(100),
+	    wait_for_spool_rows(Host, User, Want, Timeout - 100)
+    end.
+
+%% The bodies of up to N messages received within Timeout ms, in order
+recv_bodies(N, Timeout) ->
+    recv_bodies_until(N, erlang:monotonic_time(millisecond) + Timeout).
+
+recv_bodies_until(0, _Deadline) ->
+    [];
+recv_bodies_until(N, Deadline) ->
+    Wait = max(0, Deadline - erlang:monotonic_time(millisecond)),
+    receive
+	#message{body = [#text{data = Body}]} ->
+	    [Body | recv_bodies_until(N - 1, Deadline)]
+    after Wait ->
+	    []
+    end.
