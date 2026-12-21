@@ -65,16 +65,13 @@ c2s_auth_result(#{ip := {Addr, _}, lserver := LServer} = State, {false, _}, _Use
 	    BanLifetime = mod_fail2ban_opt:c2s_auth_ban_lifetime(LServer),
 	    MaxFailures = mod_fail2ban_opt:c2s_max_auth_failures(LServer),
 	    UnbanTS = current_time() + BanLifetime,
-	    Attempts = case ets:lookup(failed_auth, Addr) of
-		[{Addr, N, _, _}] ->
-			       ets:insert(failed_auth,
-					  {Addr, N+1, UnbanTS, MaxFailures}),
-			       N+1;
-		[] ->
-			       ets:insert(failed_auth,
-					  {Addr, 1, UnbanTS, MaxFailures}),
-			       1
-	    end,
+	    %% Increment the per-address counter atomically
+	    Attempts = ets:update_counter(failed_auth, Addr, {2, 1},
+					  {Addr, 0, UnbanTS, MaxFailures}),
+	    %% Refresh the ban timestamp and threshold, last writer wins,
+	    %% which is harmless for these fields
+	    ets:update_element(failed_auth, Addr,
+			       [{3, UnbanTS}, {4, MaxFailures}]),
 	    if Attempts >= MaxFailures ->
 		    log_and_disconnect(State, Attempts, UnbanTS);
 	       true ->
