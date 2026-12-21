@@ -681,7 +681,8 @@ normal_state({route, ToNick,
 					jid:replace_resource(StateData#state.jid,
 							     FromNick),
 				    X = #muc_user{},
-                                    Packet2 = xmpp:set_subtag(Packet, X),
+                                    Packet2 = xmpp:set_subtag(
+						strip_room_only_elements(Packet, StateData), X),
 				    case filter_message_hook(StateData, FromNick,
 							     xmpp:put_meta(Packet2, mam_ignore, true)) of
 					drop ->
@@ -1187,7 +1188,7 @@ process_groupchat_message(#message{from = From, lang = Lang} = Packet, StateData
         StateData :: state(), NewStateData :: state()) -> state().
 add_groupchat_message(From, FromNick, Subject, Packet, StateData, NewStateData) ->
     case filter_message_hook(StateData, FromNick,
-			     strip_room_delays(Packet, StateData)) of
+			     strip_room_only_elements(Packet, StateData)) of
         drop ->
             StateData;
         NewPacket1 ->
@@ -1265,13 +1266,15 @@ add_stanza_id(#message{meta = Meta} = Packet, #state{jid = JID}) ->
 	    {ForHistory, ToSend}
     end.
 
-%% Only the room may add delayed delivery information claiming to be from
-%% the room, so it is removed from messages of occupants. This prevents
-%% occupants from choosing the time at which their messages appear to have
-%% been sent, also in the discussion history.
--spec strip_room_delays(message(), state()) -> message().
-strip_room_delays(Packet, #state{jid = RoomJID}) ->
+%% Removes the elements from messages of occupants that only the room may
+%% add: muc#user (which conveys the real JID of the author) as well as
+%% stanza IDs and delayed delivery information claiming to be from the room.
+-spec strip_room_only_elements(message(), state()) -> message().
+strip_room_only_elements(Packet0, #state{jid = RoomJID}) ->
     LRoomJID = jid:tolower(jid:remove_resource(RoomJID)),
+    Packet = mod_mam:strip_my_stanza_id(
+	       xmpp:remove_subtag(Packet0, #muc_user{}),
+	       RoomJID#jid.lserver),
     Els = lists:filter(
 	    fun(El) -> not is_room_delay(El, LRoomJID) end,
 	    xmpp:get_els(Packet)),
