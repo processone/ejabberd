@@ -64,6 +64,7 @@ start_ejabberd(_) ->
        true -> "../../test/";
        _ -> "../../lib/ejabberd/test/"
     end,
+    application:set_env(ejabberd, s2s_test, true),
     application:set_env(ejabberd, external_beams, TestBeams),
     {ok, _} = application:ensure_all_started(ejabberd, transient).
 

@@ -158,14 +158,31 @@ unauthenticated_stream_features(#{server_host := LServer}) ->
 authenticated_stream_features(#{server_host := LServer}) ->
     ejabberd_hooks:run_fold(s2s_in_post_auth_features, LServer, [], [LServer]).
 
-handle_stream_start(_StreamStart, #{lserver := LServer} = State) ->
+-ifdef(TEST).
+is_my_host(Domain) ->
+    case application:get_env(ejabberd, s2s_test, false) of
+        true -> false;
+        _ -> ejabberd_router:is_my_route(Domain)
+    end.
+-else.
+is_my_host(Domain) ->
+    ejabberd_router:is_my_route(Domain).
+-endif.
+
+handle_stream_start(_StreamStart, #{lserver := LServer, remote_server := Remote} = State) ->
     case check_to(jid:make(LServer), State) of
 	false ->
 	    send(State, xmpp:serr_host_unknown());
 	true ->
-	    ServerHost = ejabberd_router:host_of_route(LServer),
-	    Opts = ejabberd_config:codec_options(),
-	    State#{server_host => ServerHost, codec_options => Opts}
+	    case is_my_host(Remote) of
+	        true ->
+	            % Reject connection from domains that we serve
+        	    send(State, xmpp:serr_invalid_from());
+        	_ ->
+        	    ServerHost = ejabberd_router:host_of_route(LServer),
+        	    Opts = ejabberd_config:codec_options(),
+        	    State#{server_host => ServerHost, codec_options => Opts}
+        end
     end.
 
 handle_stream_end(Reason, #{server_host := ServerHost} = State) ->
