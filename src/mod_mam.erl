@@ -1271,14 +1271,14 @@ may_enter_room(From,
             case {PasswordProtected, Password, UserPass, IsSubscriber} of
                 {false, _, _, _} ->
                     true;
-                {true, P, P, _} ->
-                    true;
+                %%{true, P, P, _} ->
+                %%    true;
                 {true, _, password_not_provided, true} ->
                     true;
                 {true, _, password_not_provided, false} ->
-                    OccupantOrAdmin;
-                {true, P1, P2, _} when P1 /= P2 ->
-                    false
+                    OccupantOrAdmin
+                %%{true, P1, P2, _} when P1 /= P2 ->
+                %%    false
             end,
         true ?= Affiliation /= outcast
     else
