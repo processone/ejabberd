@@ -1260,7 +1260,7 @@ add_stanza_id(#message{meta = Meta} = Packet, #state{jid = JID}) ->
 	    StanzaId = xmpp:get_meta(Packet, stanza_id, mod_mam:make_id()),
 	    Stripped = mod_mam:strip_my_stanza_id(Packet, JID#jid.lserver),
 	    ForHistory = xmpp:put_meta(Stripped, stanza_id, StanzaId),
-	    ToSend = xmpp:append_subtags(Packet, [#stanza_id{by = JID, id = integer_to_binary(StanzaId)}]),
+	    ToSend = xmpp:append_subtags(Stripped, [#stanza_id{by = JID, id = integer_to_binary(StanzaId)}]),
 	    {ForHistory, ToSend}
     end.
 
