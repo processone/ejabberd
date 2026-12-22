@@ -1,3 +1,166 @@
+## Version 26.12
+
+#### Core
+
+- Remove useless `--enable-full-xml` configure option ([#4687](https://github.com/processone/ejabberd/issues/4687))
+- Update xmpp to fix pubsub child element ordering
+- `configure.ac`: Check OTP version at configure time
+- `ejabberdctl`: Don't limit ports to 32000 by default
+- `ejabberd_c2s`: Store user agent fields individually
+- `ejabberd_c2s`: Store user agent in session info
+- `ejabberd_config`: Allow keywords to be used also in map keys ([#4675](https://github.com/processone/ejabberd/issues/4675))
+- `ejabberd_oauth`: Use the new action_table feature for OAuth WebAdmin page
+- `ejabberd_service`: Use managed TLS certificates for external component listeners ([#4645](https://github.com/processone/ejabberd/issues/4645))
+- `ejabberd_system_monitor`: Avoid two alarm handlers
+- `ejabberd_systemd`: Make watchdog pings more robust
+- `ejabberd_s2s_out`: Enable TCP keepalive for outgoing s2s connections ([#4693](https://github.com/processone/ejabberd/issues/4693))
+
+#### Authentication
+
+- Fix SASL2 for anonymous login ([#4671](https://github.com/processone/ejabberd/issues/4671))
+- Update xmpp to include SASL2 for streams that name no user
+- Test SASL2 with passwords on a stream that names no user
+- Test SASL2 on a stream that names no user
+- Don't give FAST tokens or SCRAM upgrades to anonymous sessions
+- Add anonymous_user ACL rule ([#4670](https://github.com/processone/ejabberd/issues/4670))
+- `ejabberd_auth`: Make check triggered by auth_external_user_exists_check first check if user is online
+- `ejabberd_auth_anonymous`: Remove the data of a SASL ANONYMOUS user too ([#4667](https://github.com/processone/ejabberd/issues/4667))
+- `mod_register`: Let no anonymous session set a password ([#4668](https://github.com/processone/ejabberd/issues/4668))
+- `mod_scram_upgrade`: Don't crash on a stream for a user without password
+
+#### CAPTCHA
+
+- `ejabberd_captcha`: Log message if POW enabled and CMD is not
+- `ejabberd_captcha`: Offer captcha_pow in message challenges too ([#4669](https://github.com/processone/ejabberd/issues/4669))
+- `mod_muc`: Don't re-challenge a user who just solved a CAPTCHA ([#4659](https://github.com/processone/ejabberd/issues/4659))
+- `mod_muc`: Revoke a CAPTCHA pass when a user is kicked or banned
+- `mod_muc_room`: Answer a MUC/Sub subscribe that passed the room's CAPTCHA ([#4660](https://github.com/processone/ejabberd/issues/4660))
+- `mod_register`: If CAPTCHA option enabled, check it is available
+- `mod_register_web`: Clarify documentation about CAPTCHA, add example, format
+- `mod_register_web`: Check mod_register option to require CAPTCHA
+
+#### Commands
+
+- New `commands_allowed` lists only those allowed for this auth and module
+- New `where` API permissions section to restrict command arguments ([#4657](https://github.com/processone/ejabberd/issues/4657))
+- Support special keywords in api_permissions-where values
+- Inherit command definition from previous API version
+- Use new herence feature in existing versioned commands
+- Remove `get_cookie` command, no reason to expose this
+- Move some single-account commands from tag `accounts` to `account`
+- Use standard argument name: `service`, not `host`
+- Use standard argument names: `user` and `host`, not `user` as jid
+- Use standard argument names: `user` and `host`, not `jid`
+- Use standard argument names: `user` and `host`, for local account
+- Handle `global` arg in MUC commands ([#4625](https://github.com/processone/ejabberd/issues/4625))
+- ejabberd_options: Give the default `api_permissions` an empty `where` ([#4677](https://github.com/processone/ejabberd/issues/4677))
+- `mod_mam`: Add 4 API commands in to clean up MAM messages: `remove_mam_for...`
+- `mod_mam`: Check if module is loaded in `delete_old_(mam)_messages` commands
+- `mod_muc_admin`: Make `get_room_affiliation` command properly handle backends
+- `mod_muc_admin`: Update `get_room_affiliations` command to use `#affiliation`
+
+#### SQL
+
+- Make pubsub db_serializer apply default options when setting recreating new node
+- Fix problem in muc db_serializer
+- Check schema_version only in current schema in PostgreSQL ([#4649](https://github.com/processone/ejabberd/issues/4649))
+- Improve error reporting ([#4653](https://github.com/processone/ejabberd/issues/4653))
+- report db failures differently
+- report and log error id
+- SQL schemas: Add auth_fast_tokens table ([#4689](https://github.com/processone/ejabberd/issues/4689))
+- Call muc_set_affiliation hook for all backends
+- `mod_auth_fast_sql`: Make expiration handling be consistent between mnesia and sql backend
+- `mod_privacy`: log error if sql transaction fails
+- `mod_roster_mnesia`: Add db serialization
+
+#### Containers and Installers
+
+- Bump Erlang/OTP 28.5.0.11
+- Bump Elixir 1.19.7
+- Bump Expat 2.11.0
+- Bump JOSE 1.11.13
+- Bump OpenSSL 4.0.4
+- Bump libyaml 0.2.7
+- Bump zlib 1.4
+
+#### Translations
+
+- Update Chinese Simplified translation
+- Update German translation
+- Update Russian translation
+- Update Catalan and Spanish translations
+
+#### mod_antispam
+
+- Add new option `rtbl_exports`
+- Rename `whitelist_domains_file` option to `allow_domains_file`
+- New commands `add_muc_ban`, `add_muc_ban_with_reason` and `remove_muc_ban`
+- Remove command `collect_report_stats` that is not implemented
+- Merge functionatility from mod_muc_rtbl ([#4654](https://github.com/processone/ejabberd/issues/4654))
+- Filter all, don't block sending to room w/ affiliation ([#4632](https://github.com/processone/ejabberd/issues/4632))
+- Implement "report forwarding" ([#4634](https://github.com/processone/ejabberd/issues/4634), [#4638](https://github.com/processone/ejabberd/issues/4638))
+- Handle muc bans
+- Handle error when creating nodes ([#4679](https://github.com/processone/ejabberd/issues/4679))
+- Allow to have more than one RTBL service ([#4673](https://github.com/processone/ejabberd/issues/4673))
+- Turn ejabberd into a RTBL host ([#4676](https://github.com/processone/ejabberd/issues/4676))
+- Make xmppbl.org have its own default for MUC bans
+- Many minor improvements ([#4703](https://github.com/processone/ejabberd/issues/4703))
+- Many varied fixes ([#4702](https://github.com/processone/ejabberd/issues/4702))
+- `mod_muc_rtbl`: use different resource than the one mod_antispam is using
+
+#### mod_mam
+
+- Fix XEP-0424 non-compliant behavior in MAM
+- Make `get_metadata` correctly handle empty archives
+- Allow `ids`, `before-id`, `after-id` attribute in `mam_query` ([#4639](https://github.com/processone/ejabberd/issues/4639))
+- Mnesia: avoid DETS flushes on size checks ([#4635](https://github.com/processone/ejabberd/issues/4635))
+- Mnesia: reduce paged query memory usage ([#4636](https://github.com/processone/ejabberd/issues/4636))
+
+#### mod_muc
+
+- Return `<not-allowed/>` when room creation is denied ([#4640](https://github.com/processone/ejabberd/issues/4640))
+- Drop the unreachable captcha_grace_period=0 case
+- New hooks and internal changes
+- Improve decoding of salt value
+- Include status code 110 in self-presence on room destruction ([#4641](https://github.com/processone/ejabberd/issues/4641))
+- Reject unacceptable domain owners instead of ignoring them ([#4630](https://github.com/processone/ejabberd/issues/4630))
+- Send new presence when destroying a hat removes the last one ([#4661](https://github.com/processone/ejabberd/issues/4661))
+- Update set/get_affiliation callbacks to use #affiliation
+- new hook `muc_affiliation_changed` ([#4551](https://github.com/processone/ejabberd/issues/4551))
+- Don't crash on vanished rooms
+
+#### mod_push
+
+- Don't crash on non-message stanzas
+- Don't notify about muc messages that we sent ourself
+- Handle 'not_owner' when enabling push
+- Mark queued stanzas as notified ([#4650](https://github.com/processone/ejabberd/issues/4650))
+- Restore support for wake-up pushes ([#4650](https://github.com/processone/ejabberd/issues/4650))
+- Send full jid (nick in muc) for groupchat messages
+- Try to prevent duplicate notifications when processing unacknowledged stanzas
+- SQL: Retry session removal or storage on deadlock
+
+#### Other modules:
+
+- `mod_admin_extra`: Add user agent to session info
+- `mod_auth_fast`: Use corrected SASL2 state key name
+- `mod_blocking`: handle incoming spam/abuse reports ([#4633](https://github.com/processone/ejabberd/issues/4633))
+- `mod_caps`: Keep a contact's caps until we approve its subscription ([#4663](https://github.com/processone/ejabberd/issues/4663))
+- `mod_invites`: Fix error description in weak password ([#4647](https://github.com/processone/ejabberd/issues/4647))
+- `mod_invites`: Don't repeat registration on transaction retry ([#4699](https://github.com/processone/ejabberd/issues/4699))
+- `mod_invites`: Many varied fixes ([#4696](https://github.com/processone/ejabberd/issues/4696))
+- `mod_mix_pam`: Don't crash on join errors
+- `mod_mix_pam`: Fix syntax error
+- `mod_private`: keep XEP-0402 extensions when syncing via XEP-0048 ([#4688](https://github.com/processone/ejabberd/issues/4688))
+- `mod_privilege`: Don't crash on a component's result IQ without a payload
+- `mod_privilege`: Let a component's plain IQs to any JID pass ([#4472](https://github.com/processone/ejabberd/issues/4472))
+- `mod_privilege`: Record privileges on every vhost that loads it ([#4651](https://github.com/processone/ejabberd/issues/4651))
+- `mod_pubsub`: Fix last PEP items lost when a local contact goes online
+- `mod_pubsub`: Return metadata also for PEP nodes ([#4481](https://github.com/processone/ejabberd/issues/4481))
+- `mod_pubsub`: Fix PEP item 'from' sent on presence
+- `mod_register_web`: Enforce password_strength when changing passwords ([#4646](https://github.com/processone/ejabberd/issues/4646))
+- `mod_roster`: Rewrite roster table using new action_table feature
+
 ## Version 26.09
 
 #### Security fixes
