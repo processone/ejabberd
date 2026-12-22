@@ -525,7 +525,7 @@ doc() ->
                "set, CAPTCHA functionality is completely disabled."),
         example =>
             [{?T("When using the ejabberd installers or container image, the example captcha scripts can be used like this:"),
-              ["captcha_cmd: /opt/ejabberd-@VERSION@/lib/ejabberd-@SEMVER@/priv/bin/captcha.sh"]}]}},
+              ["captcha_cmd: \"/opt/ejabberd-@VERSION@/lib/ejabberd-@SEMVER@/priv/bin/captcha.sh\""]}]}},
      {captcha_limit,
       #{value => "pos_integer() | infinity",
         desc =>

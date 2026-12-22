@@ -364,7 +364,7 @@ mod_doc() ->
            "    rtbl_exports: auto",
            "    rtbl_services:",
            "      - xmppbl.org",
-           "      - pubsub.@HOST@",
+           "      - \"pubsub.@HOST@\"",
            "    spam_jids_file: \"@CONFIG_PATH@/spam_jids.txt\"",
            "    spam_dump_file: \"@LOG_PATH@/spam/host-@HOST@.log\""]}.
 
