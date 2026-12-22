@@ -245,7 +245,7 @@ mod_doc() ->
             #{value => "pos_integer() | infinity",
               note => "added in 26.12",
               desc =>
-                  ?T("Lifetime of cache entries for jids cache in seconds, i.e. how long entries are kept in cache before they expire."
+                  ?T("Lifetime of cache entries for jids cache in seconds, i.e. how long entries are kept in cache before they expire. "
                      "Default is '5*86400' (5 days).")}},
            {cache_size,
             #{value => "pos_integer() | infinity",
@@ -279,11 +279,11 @@ mod_doc() ->
                    "      spam_source_domains_node: some_custom_pubsub_node",
                    "      muc_bans_node: some_other_pubsub_node"],
               desc =>
-                  ?T("If not 'none' blocked items that have been added manually either by file or command will be exported to a a pubsub host at the given nodes. If set to 'auto' both, domains and MUC bans, will be exported to the default pubsub services at this server's hosts at the default node names 'spam_source_domains' and 'muc_bans' respectively. If no nodes are given, again the defaults are being used. The default value for this whole functionality is 'none', which disables it."
+                  ?T("If not 'none' blocked items that have been added manually either by file or command will be exported to a a pubsub host at the given nodes. If set to 'auto' both, domains and MUC bans, will be exported to the default pubsub services at this server's hosts at the default node names 'spam_source_domains' and 'muc_bans' respectively. If no nodes are given, again the defaults are being used. The default value for this whole functionality is 'none', which disables it. "
                      ""
-                     "Unless you're exporting to remote nodes you also have to enable 'mod_pubsub' and its 'flat' plugin."
+                     "Unless you're exporting to remote nodes you also have to enable 'mod_pubsub' and its 'flat' plugin. "
                      ""
-                     "Note that it's perfectly fine to subscribe to your own nodes, i.e. configure your own service and nodes at 'rtbl_services'. This way entries added manually will be persisted and don't get lost between server restarts ('rtbl_multi_host_policiy' needs to be set to 'one')."
+                     "Note that it's perfectly fine to subscribe to your own nodes, i.e. configure your own service and nodes at 'rtbl_services'. This way entries added manually will be persisted and don't get lost between server restarts ('rtbl_multi_host_policiy' needs to be set to 'one'). "
                      ""
                      "Note that when using custom node names and you want to use keyword expansion for your pubsub hostnames, like in the example given, they have to be put in parenthesis (i.e. be a yaml string).")}},
            {rtbl_multi_host_policy,
@@ -304,9 +304,9 @@ mod_doc() ->
                   ?T("Query a RTBL service to get domains and MUC jids to block, as provided by "
                      "https://xmppbl.org/[xmppbl.org]. "
                      "If only the host is provided, the default node names, 'spam_source_domains' "
-                     "and 'muc_bans', are used. Except for 'xmppbl.org' where the default node for MUC bans is called 'muc_bans_sha256'."
+                     "and 'muc_bans', are used. Except for 'xmppbl.org' where the default node for MUC bans is called 'muc_bans_sha256'. "
                      "For using custom node name, e.g. different than 'spam_source_domains', "
-                     "you can setup the custom node name with the options 'spam_source_domains_node' or 'muc_bans_node'. In that case you have to set a value for both nodes though, unless you want to disable one of the features. Setting a node's value to 'none' disables this feauture too."
+                     "you can setup the custom node name with the options 'spam_source_domains_node' or 'muc_bans_node'. In that case you have to set a value for both nodes though, unless you want to disable one of the features. Setting a node's value to 'none' disables this feauture too. "
                      "The default value is an empty list of services.")}},
            {spam_domains_file,
             #{value => ?T("none | Path"),

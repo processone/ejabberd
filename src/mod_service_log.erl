@@ -80,7 +80,7 @@ mod_doc() ->
     #{desc =>
           ?T("This module forwards copies of all stanzas "
              "to remote XMPP servers or components. "
-             "Every stanza is encapsulated into <forwarded/> "
+             "Every stanza is encapsulated into '<forwarded/>' "
              "element as described in "
              "https://xmpp.org/extensions/xep-0297.html"
              "[XEP-0297: Stanza Forwarding]."),

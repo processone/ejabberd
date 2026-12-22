@@ -265,11 +265,13 @@ mod_options(_Host) ->
 
 mod_doc() ->
     #{desc =>
-      [?T("IMPORTANT: this module is deprecated, please use mod_antispam instead!"),
+      [?T("WARNING: This module is deprecated, please use _`mod_antispam`_ instead!"),
+       "",
        ?T("This module implement Real-time blocklists for MUC rooms."), "",
+       "",
        ?T("It works by observing remote pubsub node conforming with "
 	  "specification described in https://xmppbl.org/.")],
-      note => "added in 23.04",
+      note => "added in 23.04, deprecated in 26.12",
       opts =>
       [{rtbl_server,
 	#{value => ?T("Domain"),

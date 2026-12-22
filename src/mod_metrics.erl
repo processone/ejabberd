@@ -188,15 +188,15 @@ mod_doc() ->
           [?T("This module sends events to external backend "
               "(by now only https://github.com/processone/grapherl"
               "[grapherl] is supported). Supported events are:"), "",
-           "- sm_register_connection", "",
-           "- sm_remove_connection", "",
-           "- user_send_packet", "",
-           "- user_receive_packet", "",
-           "- s2s_send_packet", "",
-           "- s2s_receive_packet", "",
-           "- register_user", "",
-           "- remove_user", "",
-           "- offline_message", "",
+           "- 'sm_register_connection'", "",
+           "- 'sm_remove_connection'", "",
+           "- 'user_send_packet'", "",
+           "- 'user_receive_packet'", "",
+           "- 's2s_send_packet'", "",
+           "- 's2s_receive_packet'", "",
+           "- 'register_user'", "",
+           "- 'remove_user'", "",
+           "- 'offline_message'", "",
            ?T("When enabled, every call to these hooks triggers "
               "a counter event to be sent to the external backend.")],
       opts =>
