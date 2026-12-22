@@ -2,12 +2,12 @@
 .\"     Title: ejabberd.yml
 .\"    Author: [see the "AUTHOR" section]
 .\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
-.\"      Date: 09/29/2026
+.\"      Date: 12/22/2026
 .\"    Manual: \ \&
 .\"    Source: \ \&
 .\"  Language: English
 .\"
-.TH "EJABBERD\&.YML" "5" "09/29/2026" "\ \&" "\ \&"
+.TH "EJABBERD\&.YML" "5" "12/22/2026" "\ \&" "\ \&"
 .\" -----------------------------------------------------------------
 .\" * Define some portability stuff
 .\" -----------------------------------------------------------------
@@ -82,12 +82,12 @@ All options can be changed in runtime by running \fIejabberdctl reload\-config\f
 .sp
 Some options can be specified for particular virtual host(s) only using \fIhost_config\fR or \fIappend_host_config\fR options\&. Such options are called \fIlocal\fR\&. Examples are \fImodules\fR, \fIauth_method\fR and \fIdefault_db\fR\&. The options that cannot be defined per virtual host are called \fIglobal\fR\&. Examples are \fIloglevel\fR, \fIcertfiles\fR and \fIlisten\fR\&. It is a configuration mistake to put \fIglobal\fR options under \fIhost_config\fR or \fIappend_host_config\fR section \- ejabberd will refuse to load such configuration\&.
 .sp
-It is not recommended to write ejabberd\&.yml from scratch\&. Instead it is better to start from "default" configuration file available at https://github\&.com/processone/ejabberd/blob/26\&.09/ejabberd\&.yml\&.example\&. Once you get ejabberd running you can start changing configuration options to meet your requirements\&.
+It is not recommended to write ejabberd\&.yml from scratch\&. Instead it is better to start from "default" configuration file available at https://github\&.com/processone/ejabberd/blob/26\&.12/ejabberd\&.yml\&.example\&. Once you get ejabberd running you can start changing configuration options to meet your requirements\&.
 .sp
 Note that this document is intended to provide comprehensive description of all configuration options that can be consulted to understand the meaning of a particular option, its format and possible values\&. It will be quite hard to understand how to configure ejabberd by reading this document only \- for this purpose the reader is recommended to read online Configuration Guide available at https://docs\&.ejabberd\&.im/admin/configuration\&.
 .SH "TOP LEVEL OPTIONS"
 .sp
-This section describes top level options of ejabberd 26\&.09\&. The options that changed in this version are marked with 🟠\&.
+This section describes top level options of ejabberd 26\&.12\&. The options that changed in this version are marked with 🟠\&.
 .PP
 \fBaccess_rules\fR: \fI{AccessName: {allow|deny: ACLName|ACLDefinition}}\fR
 .RS 4
@@ -152,6 +152,15 @@ option\&. The rules of
 \fIACLName\fR
 are represented by mapping
 \fI{ACLType: ACLValue}\fR\&. These can be one of the following:
+.PP
+\fBanonymous_user 🟠\fR: \fItrue | false\fR
+.RS 4
+\fINote\fR
+about this option: added in 26\&.12\&. When
+\fItrue\fR, the rule matches users logged in with anonymous authentication (SASL ANONYMOUS or
+\fIlogin_anon\fR); when
+\fIfalse\fR, it matches all other users\&. Useful to give anonymous users different access or shaper rules than registered accounts\&.
+.RE
 .PP
 \fBip\fR: \fINetwork\fR
 .RS 4
@@ -318,6 +327,17 @@ means that the same username can be taken multiple times in anonymous login mode
 \fIfalse\fR\&.
 .RE
 .PP
+\fBanonymous_access 🟠\fR: \fIAccess\fR
+.RS 4
+\fINote\fR
+about this option: added in 26\&.12\&. This
+\fIbasic\&.md#access\-rules|Access Rule\fR
+defines what accounts can authenticate using the
+\fIanonymous\fR
+auth method\&. The default value is
+\fI[deny: admin, allow: local]\fR, to prevent anybody accessing with administrative privileges\&.
+.RE
+.PP
 \fBanonymous_protocol\fR: \fIlogin_anon | sasl_anon | both\fR
 .RS 4
 Define what
@@ -399,7 +419,7 @@ Same as
 will be used\&.
 .RE
 .PP
-\fBauth_external_user_exists_check 🟠\fR: \fItrue | false | force\fR
+\fBauth_external_user_exists_check\fR: \fItrue | false | force\fR
 .RS 4
 \fINote\fR
 about this option: added in 23\&.10,
@@ -624,7 +644,7 @@ When using the ejabberd installers or container image, the example captcha scrip
 .RS 4
 .\}
 .nf
-captcha_cmd: /opt/ejabberd\-@VERSION@/lib/ejabberd\-@SEMVER@/priv/bin/captcha\&.sh
+captcha_cmd: "/opt/ejabberd\-@VERSION@/lib/ejabberd\-@SEMVER@/priv/bin/captcha\&.sh"
 .fi
 .if n \{\
 .RE
@@ -2038,7 +2058,7 @@ if the latter is not set\&.
 \fINote\fR
 about this option: renamed in 25\&.10\&. Whether to use the
 \fIdatabase\&.md#singlehost\-or\-multihost|multihost SQL schema\fR\&. All schemas are located at
-https://github\&.com/processone/ejabberd/tree/26\&.09/sql\&. There are two schemas available\&. The legacy
+https://github\&.com/processone/ejabberd/tree/26\&.12/sql\&. There are two schemas available\&. The legacy
 \fIsinglehost\fR
 schema stores one XMPP domain into one ejabberd database\&. The
 \fImultihost\fR
@@ -2200,7 +2220,7 @@ seconds\&.
 .RE
 .SH "MODULES"
 .sp
-This section describes modules options of ejabberd 26\&.09\&. The modules that changed in this version are marked with 🟠\&.
+This section describes modules options of ejabberd 26\&.12\&. The modules that changed in this version are marked with 🟠\&.
 .SS "mod_adhoc"
 .sp
 def:ad\-hoc command
@@ -2361,7 +2381,7 @@ ejabberdctl srg_create g1 example\&.org "\*(AqGroup number 1\*(Aq" this_is_g1 g1
 .RE
 .\}
 .sp
-\fBAPI Tags:\fR \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#accounts|accounts\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#erlang|erlang\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#last|last\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#private|private\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#purge|purge\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#roster|roster\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#session|session\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#shared_roster_group|shared_roster_group\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#stanza|stanza\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#statistics|statistics\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#vcard|vcard\fR
+\fBAPI Tags:\fR \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#account|account\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#accounts|accounts\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#erlang|erlang\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#last|last\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#private|private\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#purge|purge\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#roster|roster\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#session|session\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#shared_roster_group|shared_roster_group\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#stanza|stanza\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#statistics|statistics\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#vcard|vcard\fR
 .RE
 .SS "mod_admin_update_sql"
 .sp
@@ -2558,9 +2578,9 @@ option, but applied to this module only\&.
 .sp
 \fBAPI Tags:\fR \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#announce|announce\fR
 .RE
-.SS "mod_antispam"
+.SS "mod_antispam 🟠"
 .sp
-\fINote\fR about this option: added in 25\&.07\&.
+\fINote\fR about this option: added in 25\&.07, improved in 26\&.12\&.
 .sp
 Filter spam messages and subscription requests received from remote servers based on Real\-Time Block Lists (RTBL), lists of known spammer JIDs and/or URLs mentioned in spam messages\&. Traffic classified as spam is rejected with an error (and an \fI[info]\fR message is logged) unless the sender is subscribed to the recipient\(cqs presence\&.
 .sp
@@ -2580,22 +2600,117 @@ for a given recipient, spam messages aren\(cqt rejected for that recipient\&. Th
 \fInone\fR, which means that all recipients are subject to spam filtering verification\&.
 .RE
 .PP
-\fBcache_size\fR: \fIpos_integer()\fR
+\fBallow_domains_file 🟠\fR: \fInone | Path\fR
 .RS 4
-Maximum number of JIDs that will be cached due to sending spam URLs\&. If that limit is exceeded, the least recently used entries are removed from the cache\&. Setting this option to
-\fI0\fR
-disables the caching feature\&. Note that separate caches are used for each virtual host, and that the caches aren\(cqt distributed across cluster nodes\&. The default value is
+\fINote\fR
+about this option: added in 26\&.12\&. Path to a file containing a list of domains to remove from list of blocked domains, one per line\&. If either it is in
+\fIspam_domains_file\fR
+or more realistically in a domain sent by a RTBL host (see option
+\fIrtbl_services\fR) then this domain will be ignored and stanzas from there won\(cqt be blocked\&. Use an absolute path, or the
+\fI@CONFIG_PATH@\fR
+predefined keyword
+if the file is available in the configuration directory\&. The default value is
+\fInone\fR\&.
+.RE
+.PP
+\fBcache_lifetime 🟠\fR: \fIpos_integer() | infinity\fR
+.RS 4
+\fINote\fR
+about this option: added in 26\&.12\&. Lifetime of cache entries for jids cache in seconds, i\&.e\&. how long entries are kept in cache before they expire\&. Default is
+\fI5*86400\fR
+(5 days)\&.
+.RE
+.PP
+\fBcache_size\fR: \fIpos_integer() | infinity\fR
+.RS 4
+Maximum number of JIDs that will be cached due to sending spam URLs\&. If that limit is exceeded, the least recently used entries are removed from the cache\&. The default value is
 \fI10000\fR\&.
+.RE
+.PP
+\fBfollow_redirect_in_message_urls\fR: \fIboolean()\fR
+.RS 4
+If we receive a message we scan for URLs and check if they are in our
+\fIspam_url\fR
+blocklist\&. With this option enabled we will follow potential redirects of otherwise non\-blocked URLs to check if one of them might be in our blocklist\&. This way spammers can not disguise target URLs behind link shorteners so easily\&. Be aware this creates on outbound connection from ejabberd to any website found in any messages\&. Default is therefor
+\fIfalse\fR\&.
+.RE
+.PP
+\fBforward_reports 🟠\fR: \fIboolean()\fR
+.RS 4
+\fINote\fR
+about this option: added in 26\&.12\&. Whether to forward spam and abuse reports to the originating server, if allowed by reporter\&. Default is
+\fItrue\fR
+.RE
+.PP
+\fBforward_reports_to_third_party 🟠\fR: \fI[Service]\fR
+.RS 4
+\fINote\fR
+about this option: added in 26\&.12\&. List of third\-party services to forward spam and abuse reports to, if allowed by reporter\&. Default is
+\fI[]\fR\&.
+.RE
+.PP
+\fBrtbl_exports 🟠\fR: \fInone | auto | [Export]\fR
+.RS 4
+\fINote\fR
+about this option: added in 26\&.12\&. If not
+\fInone\fR
+blocked items that have been added manually either by file or command will be exported to a a pubsub host at the given nodes\&. If set to
+\fIauto\fR
+both, domains and MUC bans, will be exported to the default pubsub services at this server\(cqs hosts at the default node names
+\fIspam_source_domains\fR
+and
+\fImuc_bans\fR
+respectively\&. If no nodes are given, again the defaults are being used\&. The default value for this whole functionality is
+\fInone\fR, which disables it\&. Unless you\(cqre exporting to remote nodes you also have to enable
+\fImod_pubsub\fR
+and its
+\fIflat\fR
+plugin\&. Note that it\(cqs perfectly fine to subscribe to your own nodes, i\&.e\&. configure your own service and nodes at
+\fIrtbl_services\fR\&. This way entries added manually will be persisted and don\(cqt get lost between server restarts (\fIrtbl_multi_host_policiy\fR
+needs to be set to
+\fIone\fR)\&. Note that when using custom node names and you want to use keyword expansion for your pubsub hostnames, like in the example given, they have to be put in parenthesis (i\&.e\&. be a yaml string)\&.
+.sp
+\fBExample\fR:
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+rtbl_exports:
+  \- "rtbl\&.@HOST@":
+      spam_source_domains_node: some_custom_pubsub_node
+      muc_bans_node: some_other_pubsub_node
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fBrtbl_multi_host_policy 🟠\fR: \fIall | one\fR
+.RS 4
+\fINote\fR
+about this option: added in 26\&.12\&. If there\(cqs more than one RTBL service with the same node type configured, setting this to
+\fIall\fR
+will require that an entry is being blocked if all services publish it rather than just one\&. Default is
+\fIone\fR\&.
 .RE
 .PP
 \fBrtbl_services\fR: \fI[Service]\fR
 .RS 4
-Query a RTBL service to get domains to block, as provided by
-xmppbl\&.org\&. Please note right now this option only supports one service in that list\&. For blocking spam and abuse on MUC channels, please use
-\fImod_muc_rtbl\fR
-for now\&. If only the host is provided, the default node names will be assumed\&. If the node name is different than
-\fIspam_source_domains\fR, you can setup the custom node name with the option
-\fIspam_source_domains_node\fR\&. The default value is an empty list of services\&.
+Query a RTBL service to get domains and MUC jids to block, as provided by
+xmppbl\&.org\&. If only the host is provided, the default node names,
+\fIspam_source_domains\fR
+and
+\fImuc_bans\fR, are used\&. Except for
+\fIxmppbl\&.org\fR
+where the default node for MUC bans is called
+\fImuc_bans_sha256\fR\&. For using custom node name, e\&.g\&. different than
+\fIspam_source_domains\fR, you can setup the custom node name with the options
+\fIspam_source_domains_node\fR
+or
+\fImuc_bans_node\fR\&. In that case you have to set a value for both nodes though, unless you want to disable one of the features\&. Setting a node\(cqs value to
+\fInone\fR
+disables this feauture too\&. The default value is an empty list of services\&.
 .sp
 \fBExample\fR:
 .sp
@@ -2604,8 +2719,9 @@ for now\&. If only the host is provided, the default node names will be assumed\
 .\}
 .nf
 rtbl_services:
-  \- pubsub\&.server1\&.localhost:
-      spam_source_domains_node: actual_custom_pubsub_node
+  \- pubsub\&.server1\&.local:
+      spam_source_domains_node: some_custom_pubsub_node
+      muc_bans_node: some_other_pubsub_node
 .fi
 .if n \{\
 .RE
@@ -2649,18 +2765,6 @@ predefined keyword
 if the file is available in the configuration directory\&. The default value is
 \fInone\fR\&.
 .RE
-.PP
-\fBwhitelist_domains_file\fR: \fInone | Path\fR
-.RS 4
-Path to a file containing a list of domains to whitelist from being blocked, one per line\&. If either it is in
-\fIspam_domains_file\fR
-or more realistically in a domain sent by a RTBL host (see option
-\fIrtbl_services\fR) then this domain will be ignored and stanzas from there won\(cqt be blocked\&. Use an absolute path, or the
-\fI@CONFIG_PATH@\fR
-predefined keyword
-if the file is available in the configuration directory\&. The default value is
-\fInone\fR\&.
-.RE
 .RE
 .sp
 .it 1 an-trap
@@ -2677,8 +2781,10 @@ if the file is available in the configuration directory\&. The default value is
 .nf
 modules:
   mod_antispam:
+    rtbl_exports: auto
     rtbl_services:
       \- xmppbl\&.org
+      \- "pubsub\&.@HOST@"
     spam_jids_file: "@CONFIG_PATH@/spam_jids\&.txt"
     spam_dump_file: "@LOG_PATH@/spam/host\-@HOST@\&.log"
 .fi
@@ -2848,13 +2954,29 @@ This option specifies if strangers\*(Aq messages should be logged (as info messa
 \fIfalse\fR\&.
 .RE
 .RE
-.SS "mod_blocking"
+.SS "mod_blocking 🟠"
+.sp
+\fINote\fR about this option: improved in 26\&.12\&.
 .sp
 The module implements XEP\-0191: Blocking Command\&.
 .sp
 This module depends on \fImod_privacy\fR where all the configuration is performed\&.
 .sp
-The module has no options\&.
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fBAvailable options:\fR
+.RS 4
+.PP
+\fBsupport_reporting 🟠\fR: \fIboolean()\fR
+.RS 4
+\fINote\fR
+about this option: added in 26\&.12\&. Whether to support sending SPAM and abuse reports alongside blocking command (XEP\-0377)\&. Default
+\fItrue\fR\&.
+.RE
+.RE
 .SS "mod_bosh"
 .sp
 This module implements XMPP over BOSH as defined in XEP\-0124 and XEP\-0206\&. BOSH stands for Bidirectional\-streams Over Synchronous HTTP\&. It makes it possible to simulate long lived connections required by XMPP over the HTTP protocol\&. In practice, this module makes it possible to use XMPP in a browser without WebSocket support and more generally to have a way to use XMPP while having to get through an HTTP proxy\&.
@@ -3986,8 +4108,8 @@ option, but in this case it\(cqs applied to this module options\&.
 modules:
   mod_http_upload:
     hosts:
-      \- service1\&.@HOST@
-      \- service2\&.@HOST@
+      \- "service1\&.@HOST@"
+      \- "service2\&.@HOST@"
     name: "Service General"
     append_module_config:
       service1\&.localhost:
@@ -4269,9 +4391,9 @@ modules:
 .RE
 .\}
 .RE
-.SS "mod_invites"
+.SS "mod_invites 🟠"
 .sp
-\fINote\fR about this option: improved in 26\&.07\&.
+\fINote\fR about this option: improved in 26\&.12\&.
 .sp
 Allow User Invitation and Account Creation to create out\-of\-band links to onboard others onto the XMPP network and establish a mutual subscription\&. This implements XEP\-0379: Pre\-Authenticated Roster Subscription, XEP\-0401: Ad\-hoc Account Invitation Generation, and XEP\-0445: Pre\-Authenticated In\-Band Registration\&.
 .sp
@@ -4674,7 +4796,7 @@ When this option is disabled, for each individual subscriber a separate mucsub m
 \fIfalse\fR\&.
 .RE
 .sp
-\fBAPI Tags:\fR \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#mam|mam\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#purge|purge\fR
+\fBAPI Tags:\fR \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#mam|mam\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#muc_room|muc_room\fR, \fI\&.\&./\&.\&./developer/ejabberd\-api/admin\-tags\&.md#purge|purge\fR
 .RE
 .SS "mod_matrix_gw"
 .sp
@@ -4790,7 +4912,7 @@ This module sends events to external backend (by now only grapherl is supported)
 .sp -1
 .IP \(bu 2.3
 .\}
-sm_register_connection
+\fIsm_register_connection\fR
 .RE
 .sp
 .RS 4
@@ -4801,7 +4923,7 @@ sm_register_connection
 .sp -1
 .IP \(bu 2.3
 .\}
-sm_remove_connection
+\fIsm_remove_connection\fR
 .RE
 .sp
 .RS 4
@@ -4812,7 +4934,7 @@ sm_remove_connection
 .sp -1
 .IP \(bu 2.3
 .\}
-user_send_packet
+\fIuser_send_packet\fR
 .RE
 .sp
 .RS 4
@@ -4823,7 +4945,7 @@ user_send_packet
 .sp -1
 .IP \(bu 2.3
 .\}
-user_receive_packet
+\fIuser_receive_packet\fR
 .RE
 .sp
 .RS 4
@@ -4834,7 +4956,7 @@ user_receive_packet
 .sp -1
 .IP \(bu 2.3
 .\}
-s2s_send_packet
+\fIs2s_send_packet\fR
 .RE
 .sp
 .RS 4
@@ -4845,7 +4967,7 @@ s2s_send_packet
 .sp -1
 .IP \(bu 2.3
 .\}
-s2s_receive_packet
+\fIs2s_receive_packet\fR
 .RE
 .sp
 .RS 4
@@ -4856,7 +4978,7 @@ s2s_receive_packet
 .sp -1
 .IP \(bu 2.3
 .\}
-register_user
+\fIregister_user\fR
 .RE
 .sp
 .RS 4
@@ -4867,7 +4989,7 @@ register_user
 .sp -1
 .IP \(bu 2.3
 .\}
-remove_user
+\fIremove_user\fR
 .RE
 .sp
 .RS 4
@@ -4878,7 +5000,7 @@ remove_user
 .sp -1
 .IP \(bu 2.3
 .\}
-offline_message
+\fIoffline_message\fR
 .RE
 .sp
 When enabled, every call to these hooks triggers a counter event to be sent to the external backend\&.
@@ -5343,8 +5465,8 @@ option, but in this case it\(cqs applied to the mod_muc options\&.
 modules:
   mod_muc:
     hosts:
-      \- service1\&.@HOST@
-      \- service2\&.@HOST@
+      \- "service1\&.@HOST@"
+      \- "service2\&.@HOST@"
     name: "Service General"
     append_module_config:
       service1\&.localhost:
@@ -5355,6 +5477,18 @@ modules:
 .if n \{\
 .RE
 .\}
+.RE
+.PP
+\fBcaptcha_grace_period 🟠\fR: \fIinfinity | Seconds\fR
+.RS 4
+\fINote\fR
+about this option: added in 26\&.12\&. In a
+\fIcaptcha_protected\fR
+room, how long after a user solves the CAPTCHA the room will let that user (by bare JID) join or subscribe again without being challenged anew, expressed in seconds\&. This keeps a user who just proved they are human from being re\-challenged on every reconnect\&. Set it to
+\fIinfinity\fR
+to never re\-challenge a user who passed\&. The default value is
+\fI3600\fR
+(one hour)\&.
 .RE
 .PP
 \fBcleanup_affiliations_on_start\fR: \fItrue | false\fR
@@ -6058,9 +6192,25 @@ or a conference JID is appended to the
 otherwise\&. There is no default value\&.
 .RE
 .RE
-.SS "mod_muc_rtbl"
+.SS "mod_muc_rtbl 🟠"
 .sp
-\fINote\fR about this option: added in 23\&.04\&.
+\fINote\fR about this option: added in 23\&.04, deprecated in 26\&.12\&.
+.if n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fBWarning\fR
+.ps -1
+.br
+.sp
+This module is deprecated, please use \fImod_antispam\fR instead!
+.sp .5v
+.RE
 .sp
 This module implement Real\-time blocklists for MUC rooms\&.
 .sp
@@ -7001,7 +7151,7 @@ Defines an access rule for file transfer initiators\&. The default value is
 \fBappend_module_config\fR: \fI{ProxyHost: Options}\fR
 .RS 4
 \fINote\fR
-about this option: added in 25\&.xx\&. Add a few specific options to a certain upload host previously defined in the mod_proxy65
+about this option: added in 26\&.07\&. Add a few specific options to a certain upload host previously defined in the mod_proxy65
 \fIhosts\fR
 option\&. Right now only
 \fIname\fR
@@ -7217,8 +7367,8 @@ option, but in this case it\(cqs applied to this module options\&.
 modules:
   mod_pubsub:
     hosts:
-      \- service1\&.@HOST@
-      \- service2\&.@HOST@
+      \- "service1\&.@HOST@"
+      \- "service2\&.@HOST@"
     name: "Service General"
     append_module_config:
       service1\&.localhost:
@@ -7283,10 +7433,10 @@ is replaced with the real virtual host name\&.
 .PP
 \fBignore_pep_from_offline\fR: \fIfalse | true\fR
 .RS 4
-To specify whether or not we should get last published PEP items from users in our roster which are offline when we connect\&. Value is
+To specify whether or not we should get last published PEP items from users in our roster which are offline when we connect\&. If
 \fItrue\fR
-or
-\fIfalse\fR\&. If not defined, pubsub assumes true so we only get last items of online contacts\&.
+(the default), we get the last items of the contacts that are online when we connect, and after that only the items they publish\&. If
+\fIfalse\fR, we also get the last items of a contact that was offline when we connected, as soon as it connects\&. This is useful for clients that rely only on PEP notifications, without querying the nodes, like Conversations for OMEMO keys\&. The cost is that each user sends its last items again to all its online contacts each time it connects, which increases the traffic for big rosters\&. This option only applies to contacts on the same virtual host: last items are always sent to contacts on other servers when we connect\&.
 .RE
 .PP
 \fBlast_item_cache\fR: \fIfalse | true\fR
@@ -7860,13 +8010,13 @@ Change the password from an existing account on the server\&.
 Unregister an existing account on the server\&.
 .RE
 .sp
-This module supports \fIbasic\&.md#captcha|CAPTCHA\fR to register a new account\&. To enable this feature, configure the top\-level \fIcaptcha_cmd\fR and top\-level \fIcaptcha_url\fR options\&.
-.sp
-As an example usage, the users of the host \fIlocalhost\fR can visit the page: \fIhttps://localhost:5280/register/\fR It is important to include the last / character in the URL, otherwise the subpages URL will be incorrect\&.
-.sp
 This module is enabled in \fIlisten\fR → \fIejabberd_http\fR → \fIlisten\-options\&.md#request_handlers|request_handlers\fR\&.
 .sp
-There is no need to enable this module in \fImodules\fR, but it adds a link to the register page in WebAdmin menu\&. The module depends on \fImod_register\fR where all the configuration is performed\&.
+There is no need to add this module to \fImodules\fR; and if it is added, then it shows a link in the WebAdmin menu\&.
+.sp
+The module depends on \fImod_register\fR where all the configuration is performed\&.
+.sp
+This module supports \fIbasic\&.md#captcha|CAPTCHA\fR to register a new account\&. To enable this feature, configure the top\-level options \fIcaptcha_cmd\fR and \fIcaptcha_url\fR, and enable \fImod_register\fR option \fIcaptcha_protected\fR\&. Please notice this module does not support \fIcaptcha_pow\fR\&.
 .sp
 The module has no options\&.
 .sp
@@ -7875,8 +8025,10 @@ The module has no options\&.
 .nr an-break-flag 1
 .br
 .ps +1
-\fBExample:\fR
+\fBExamples:\fR
 .RS 4
+.sp
+Enable the module as a HTTP request handler\&. The users of the host \fIlocalhost\fR can visit the page: \fIhttps://localhost:5280/register/\fR It is important to include the last / character in the URL, otherwise the subpages URL will be incorrect\&.
 .sp
 .if n \{\
 .RS 4
@@ -7891,6 +8043,32 @@ listen:
 
 modules:
   mod_register: {}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+Configure a CAPTCHA script, set web in HTTPS, enable captcha in mod_register, enable mod_register_web to show a link in WebAdmin:
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+captcha_cmd: "/home/ejabberd/scripts/captcha\&.sh"
+captcha_url: auto
+listen:
+  \-
+    port: 5443
+    module: ejabberd_http
+    tls: true
+    request_handlers:
+      /captcha: ejabberd_captcha
+      /register: mod_register_web
+
+modules:
+  mod_register:
+    captcha_protected: true
+  mod_register_web: {}
 .fi
 .if n \{\
 .RE
@@ -8126,7 +8304,7 @@ modules:
 .RE
 .SS "mod_service_log"
 .sp
-This module forwards copies of all stanzas to remote XMPP servers or components\&. Every stanza is encapsulated into <forwarded/> element as described in XEP\-0297: Stanza Forwarding\&.
+This module forwards copies of all stanzas to remote XMPP servers or components\&. Every stanza is encapsulated into \fI<forwarded/>\fR element as described in XEP\-0297: Stanza Forwarding\&.
 .sp
 .it 1 an-trap
 .nr an-no-space-flag 1
@@ -9096,8 +9274,8 @@ option, but in this case it\(cqs applied to this module options\&.
 modules:
   mod_vcard:
     hosts:
-      \- service1\&.@HOST@
-      \- service2\&.@HOST@
+      \- "service1\&.@HOST@"
+      \- "service2\&.@HOST@"
     name: "Service General"
     append_module_config:
       service1\&.localhost:
@@ -9557,7 +9735,7 @@ Should the operating system be revealed or not\&. The default value is
 .RE
 .SH "LISTENERS"
 .sp
-This section describes listeners options of ejabberd 26\&.09\&.
+This section describes listeners options of ejabberd 26\&.12\&.
 .sp
 TODO
 .SH "AUTHOR"
@@ -9565,13 +9743,13 @@ TODO
 ProcessOne\&.
 .SH "VERSION"
 .sp
-This document describes the configuration file of ejabberd 26\&.09\&. Configuration options of other ejabberd versions may differ significantly\&.
+This document describes the configuration file of ejabberd 26\&.12\&. Configuration options of other ejabberd versions may differ significantly\&.
 .SH "REPORTING BUGS"
 .sp
 Report bugs to https://github\&.com/processone/ejabberd/issues
 .SH "SEE ALSO"
 .sp
-Default configuration file: https://github\&.com/processone/ejabberd/blob/26\&.09/ejabberd\&.yml\&.example
+Default configuration file: https://github\&.com/processone/ejabberd/blob/26\&.12/ejabberd\&.yml\&.example
 .sp
 Main site: https://ejabberd\&.im
 .sp
