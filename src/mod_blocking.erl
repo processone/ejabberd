@@ -269,4 +269,7 @@ mod_doc() ->
      [{support_reporting,
       #{value => "boolean()",
         note => "added in 26.12",
-       desc => ?T("Whether to support sending SPAM and abuse reports alongside blocking command (XEP-0377). Default 'true'.")}}]}.
+       desc => ?T("Whether to support sending SPAM and abuse reports alongside blocking commands, "
+                  "as described in https://xmpp.org/extensions/xep-0377.html[XEP-0377: Blocking Command Reports]. "
+                  "This is useful for modules like _`mod_antispam`_. "
+                  "The default value is 'true'.")}}]}.
