@@ -615,6 +615,11 @@ build_fields(NameTypes, [none], Examples, Policy, Replacements, Required) ->
     build_fields(NameTypes, [], Examples, Policy, Replacements, Required);
 build_fields(NameTypes, Descs, [none], Policy, Replacements, Required) ->
     build_fields(NameTypes, Descs, [], Policy, Replacements, Required);
+%% ejabberd_commands:register_command_prepare/2 already supplies both
+%% account arguments for policy=user, including their descriptions and examples.
+build_fields([{user, binary}, {host, binary} | _] = NameTypes,
+             Descs, Examples, user, Replacements, Required) ->
+    build_fields2(NameTypes, Descs, Examples, Replacements, Required);
 build_fields(NameTypes, Descs, Examples, Policy, Replacements, Required) ->
     {NameTypes2, Descs2, Examples2} =
         case Policy of
