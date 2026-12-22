@@ -113,18 +113,18 @@ defmodule Ejabberd.MixProject do
      {:eimp, "~> 1.0"},
      {:erlydtl, "~> 0.14.0"},
      {:ex_doc, "~> 0.31", only: [:edoc], runtime: false},
-     {:fast_tls, "~> 1.1.24"},
-     {:fast_xml, "~> 1.1.61"},
+     {:fast_tls, "~> 1.1.27"},
+     {:fast_xml, "~> 1.1.62"},
      {:fast_yaml, "~> 1.0"},
      {:idna, "~> 8.0"},
      {:mqtree, "~> 1.0"},
-     {:p1_acme, git: "https://github.com/processone/p1_acme", ref: "ae828be1ee2e43d148c50e1887c05b99d7bd3afa"},
+     {:p1_acme, "~> 1.0"},
      {:p1_oauth2, "~> 0.6"},
      {:p1_utils, "~> 1.0"},
      {:pkix, "~> 1.0"},
      {:stringprep, ">= 1.0.26"},
      {:uuid, ">= 2.0.7", hex: :uuid_erl},
-     {:xmpp, git: "https://github.com/processone/xmpp", ref: "1f05bf01caa9b3ed4e5dcf2f278f3044c928115d"},
+     {:xmpp, ">= 1.14.0"},
      {:yconf, ">= 1.0.22"}]
     ++ cond_deps()
   end
