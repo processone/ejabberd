@@ -82,7 +82,6 @@ close({http_ws, Pid, _}) ->
 
 update_max_size({http_ws, Pid, _}, MaxSize) ->
     ?GEN_SERVER:cast(Pid, {change_limits, MaxSize}).
-    
 
 %%%===================================================================
 %%% gen_server callbacks
