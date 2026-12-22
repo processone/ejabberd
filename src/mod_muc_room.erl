@@ -1027,6 +1027,22 @@ handle_info({captcha_failed, From}, normal_state,
 		       StateData
 	       end,
     {next_state, normal_state, NewState};
+handle_info({muc_session_lost, {U, S, R} = JID}, normal_state, StateData) ->
+    %% A second survivor can report the same loss, or a new connection
+    %% may already have reclaimed this exact resource. Decide in the room.
+    case get_user(JID, StateData) of
+        #user{jid = From, nick = Nick} ->
+            case ejabberd_sm:get_session_pid(U, S, R) of
+                none ->
+                    To = jid:replace_resource(StateData#state.jid, Nick),
+                    Pres = #presence{from = From, to = To, type = unavailable},
+                    normal_state({route, Nick, Pres}, StateData);
+                _ ->
+                    {next_state, normal_state, StateData}
+            end;
+        user_not_found ->
+            {next_state, normal_state, StateData}
+    end;
 handle_info(close_room_if_temporary_and_empty, _StateName, StateData) ->
     close_room_if_temporary_and_empty(StateData);
 handle_info(shutdown, _StateName, StateData) ->
