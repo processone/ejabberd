@@ -615,17 +615,8 @@ build_fields(NameTypes, [none], Examples, Policy, Replacements, Required) ->
     build_fields(NameTypes, [], Examples, Policy, Replacements, Required);
 build_fields(NameTypes, Descs, [none], Policy, Replacements, Required) ->
     build_fields(NameTypes, Descs, [], Policy, Replacements, Required);
-build_fields(NameTypes, Descs, Examples, Policy, Replacements, Required) ->
-    {NameTypes2, Descs2, Examples2} =
-        case Policy of
-            user ->
-                {[{user, binary}, {host, binary} | NameTypes],
-                 ["Username", "Server host" | Descs],
-                 ["tom", "example.com" | Examples]};
-            _ ->
-                {NameTypes, Descs, Examples}
-        end,
-    build_fields2(NameTypes2, Descs2, Examples2, Replacements, Required).
+build_fields(NameTypes, Descs, Examples, _Policy, Replacements, Required) ->
+    build_fields2(NameTypes, Descs, Examples, Replacements, Required).
 
 build_fields2([{_ArgName, {list, ArgNameType}}] = NameTypes,
               Descs,
