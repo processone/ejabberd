@@ -57,7 +57,7 @@
 
 -include("translate.hrl").
 
--type group_options() :: [{atom(), any()}].
+-type group_options() :: [atom() | {atom(), any()}].
 -callback init(binary(), gen_mod:opts()) -> any().
 -callback import(binary(), binary(), [binary()]) -> ok.
 -callback list_groups(binary()) -> [binary()].
@@ -366,6 +366,7 @@ list_groups(Host) ->
     Mod = gen_mod:db_mod(Host, ?MODULE),
     Mod:list_groups(Host).
 
+-spec groups_with_opts(binary()) -> [{binary(), group_options()}].
 groups_with_opts(Host) ->
     Mod = gen_mod:db_mod(Host, ?MODULE),
     Mod:groups_with_opts(Host).
@@ -417,6 +418,7 @@ delete_group(Host, Group) ->
     end,
     Mod:delete_group(Host, Group).
 
+-spec get_groups_opts_cached(binary(), binary(), map()) -> {group_options() | error, map()}.
 get_groups_opts_cached(Host1, Group1, Cache) ->
     {Host, Group} = split_grouphost(Host1, Group1),
     Key = {Group, Host},
@@ -424,14 +426,19 @@ get_groups_opts_cached(Host1, Group1, Cache) ->
 	#{Key := Opts} ->
 	    {Opts, Cache};
 	_ ->
-	    Opts = get_group_opts_int(Host, Group),
-	    {Opts, Cache#{Key => Opts}}
+	    case get_group_opts_int(Host, Group) of
+		error -> error;
+		Opts ->
+		    {Opts, Cache#{Key => Opts}}
+	    end
     end.
 
+-spec get_group_opts(binary(), binary()) -> group_options() | error.
 get_group_opts(Host1, Group1) ->
     {Host, Group} = split_grouphost(Host1, Group1),
     get_group_opts_int(Host, Group).
 
+-spec get_group_opts_int(binary(), binary()) -> group_options() | error.
 get_group_opts_int(Host, Group) ->
     Mod = gen_mod:db_mod(Host, ?MODULE),
     Res = case use_cache(Mod, Host) of
@@ -499,15 +506,26 @@ get_online_users(Host) ->
     lists:usort([{U, S}
 		 || {U, S, _} <- ejabberd_sm:get_vh_session_list(Host)]).
 
+-spec get_group_users_cached(binary(), binary(), map()) -> [{binary(), binary()}].
 get_group_users_cached(Host1, Group1, Cache) ->
     {Host, Group} = split_grouphost(Host1, Group1),
-    {Opts, _} = get_groups_opts_cached(Host, Group, Cache),
-    get_group_users(Host, Group, Opts).
+    case get_groups_opts_cached(Host, Group, Cache) of
+	{error, _} ->
+	    [];
+	{Opts, _} ->
+	    get_group_users(Host, Group, Opts)
+    end.
 
+-spec get_group_users(binary(), binary()) -> [{binary(), binary()}].
 get_group_users(Host1, Group1) ->
     {Host, Group} = split_grouphost(Host1, Group1),
-    get_group_users(Host, Group, get_group_opts(Host, Group)).
+    case get_group_opts(Host, Group) of
+	error -> [];
+	Opts ->
+	    get_group_users(Host, Group, Opts)
+    end.
 
+-spec get_group_users(binary(), binary(), group_options()) -> [{binary(), binary()}].
 get_group_users(Host, Group, GroupOpts) ->
     case proplists:get_value(all_users, GroupOpts, false) of
       true -> ejabberd_auth:get_users(Host);
@@ -673,18 +691,22 @@ add_user_to_group(Host, US, Group) ->
 	    ?INFO_MSG("Attempted adding to shared roster user of inexistent vhost ~ts", [LServer]),
 	    error
     end.
+
 add_user_to_group2(Host, US, Group) ->
     {LUser, LServer} = US,
     case ejabberd_regexp:run(LUser, <<"^@.+@\$">>) of
       match ->
-	  GroupOpts = get_group_opts(Host, Group),
-	  MoreGroupOpts = case LUser of
-			    <<"@all@">> -> [{all_users, true}];
-			    <<"@online@">> -> [{online_users, true}];
-			    _ -> []
-			  end,
-	  set_group_opts(Host, Group,
-			 GroupOpts ++ MoreGroupOpts);
+	  case get_group_opts(Host, Group) of
+	      error -> error;
+	      GroupOpts ->
+		  MoreGroupOpts = case LUser of
+				    <<"@all@">> -> [{all_users, true}];
+				    <<"@online@">> -> [{online_users, true}];
+				    _ -> []
+				  end,
+		  set_group_opts(Host, Group,
+				 GroupOpts ++ MoreGroupOpts)
+	  end;
       nomatch ->
 	  DisplayedToGroups = displayed_to_groups(Group, Host),
 	  DisplayedGroups = get_displayed_groups(Group, LServer),
@@ -713,18 +735,21 @@ remove_user_from_group(Host, US, Group) ->
     {LUser, LServer} = US,
     case ejabberd_regexp:run(LUser, <<"^@.+@\$">>) of
       match ->
-	  GroupOpts = get_group_opts(Host, Group),
-	  NewGroupOpts = case LUser of
-			   <<"@all@">> ->
-			       lists:filter(fun (X) -> X /= {all_users, true}
-					    end,
-					    GroupOpts);
-			   <<"@online@">> ->
-			       lists:filter(fun (X) -> X /= {online_users, true}
-					    end,
-					    GroupOpts)
-			 end,
-	  set_group_opts(Host, Group, NewGroupOpts);
+	  case get_group_opts(Host, Group) of
+	      error -> error;
+	      GroupOpts ->
+		  NewGroupOpts = case LUser of
+				     <<"@all@">> ->
+					 lists:filter(fun(X) -> X /= {all_users, true}
+						      end,
+						      GroupOpts);
+				     <<"@online@">> ->
+					 lists:filter(fun(X) -> X /= {online_users, true}
+						      end,
+						      GroupOpts)
+				 end,
+		  set_group_opts(Host, Group, NewGroupOpts)
+	  end;
       nomatch ->
 	  Mod = gen_mod:db_mod(Host, ?MODULE),
 	  Result = Mod:remove_user_from_group(Host, US, Group),
