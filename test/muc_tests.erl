@@ -56,7 +56,8 @@ single_cases() ->
       single_test(set_room_affiliation),
       single_test(domain_owner_affiliation),
       single_test(hats_without_xdata),
-      single_test(hats_destroy)]}.
+      single_test(hats_destroy),
+      single_test(room_only_elements)]}.
 
 service_presence_error(Config) ->
     Service = muc_jid(Config),
@@ -421,6 +422,63 @@ hats_destroy(Config) ->
     false = xmpp:get_subtag(Pres, #muc_hats{}),
     ok = leave(Config, RoomJID),
     disconnect(Config).
+
+room_only_elements(Config0) ->
+    %% The room must persist when leaving it, to check its history
+    Config = lists:keystore(persistent_room, 1, Config0,
+			    {persistent_room, true}),
+    Room = muc_room_jid(Config),
+    RoomBin = jid:encode(Room),
+    MyNickJID = my_muc_jid(Config),
+    ForgedStamp = {1000, 0, 0},
+    ok = join_new(Config),
+    Forged = [#muc_user{items = [#muc_item{jid = jid:make(<<"other">>, <<"example.org">>)}]},
+	      #delay{stamp = ForgedStamp, from = Room},
+	      #xmlel{name = <<"delay">>,
+		     attrs = [{<<"xmlns">>, ?NS_DELAY},
+			      {<<"from">>, string:uppercase(RoomBin)},
+			      {<<"stamp">>, <<"2001-09-09T01:46:40Z">>}]},
+	      #xmlel{name = <<"x">>,
+		     attrs = [{<<"xmlns">>, <<"jabber:x:delay">>},
+			      {<<"from">>, RoomBin},
+			      {<<"stamp">>, <<"20010909T01:46:40">>}]},
+	      #stanza_id{by = Room, id = <<"forged">>}],
+    lists:foreach(
+      fun({Type, To, MucUser}) ->
+	      ct:comment("Checking that the room removes its elements from a "
+			 "~s message", [Type]),
+	      send(Config, #message{to = To, type = Type,
+				    body = xmpp:mk_text(<<"Good morrow">>),
+				    sub_els = Forged}),
+	      #message{from = MyNickJID, type = Type} = Msg = recv_message(Config),
+	      [] = room_delays(Room, Msg),
+	      [] = [Id || #stanza_id{id = <<"forged">> = Id} <- decoded_els(Msg)],
+	      MucUser = [El || #muc_user{} = El <- decoded_els(Msg)]
+      end, [{groupchat, Room, []}, {chat, MyNickJID, [#muc_user{}]}]),
+    ct:comment("Leaving the room without making it non-persistent"),
+    send(Config, #presence{to = MyNickJID, type = unavailable}),
+    #presence{from = Room, type = unavailable} = recv_presence(Config),
+    #presence{from = MyNickJID, type = unavailable} = recv_presence(Config),
+    ct:comment("Checking that the history contains the room's own delay"),
+    {empty, [HistoryMsg], _, _} = join(Config, moderator, owner),
+    [#delay{stamp = Stamp}] = room_delays(Room, HistoryMsg),
+    true = Stamp /= ForgedStamp,
+    ok = leave(Config),
+    disconnect(Config).
+
+room_delays(Room, Msg) ->
+    LRoom = jid:tolower(Room),
+    [D || D <- decoded_els(Msg),
+	  case D of
+	      #delay{from = #jid{} = From} -> jid:tolower(From) == LRoom;
+	      #xmlel{name = <<"x">>} ->
+		  fxml:get_tag_attr_s(<<"xmlns">>, D) == <<"jabber:x:delay">>;
+	      _ -> false
+	  end].
+
+decoded_els(Msg) ->
+    [try xmpp:decode(El) catch _:{xmpp_codec, _} -> El end
+     || El <- xmpp:get_els(Msg)].
 
 %%%===================================================================
 %%% Master-slave tests

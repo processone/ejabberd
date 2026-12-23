@@ -684,7 +684,8 @@ normal_state({route, ToNick,
 					jid:replace_resource(StateData#state.jid,
 							     FromNick),
 				    X = #muc_user{},
-                                    Packet2 = xmpp:set_subtag(Packet, X),
+                                    Packet2 = xmpp:set_subtag(
+						strip_room_only_elements(Packet, StateData), X),
 				    case filter_message_hook(StateData, FromNick,
 							     xmpp:put_meta(Packet2, mam_ignore, true)) of
 					drop ->
@@ -1189,7 +1190,8 @@ process_groupchat_message(#message{from = From, lang = Lang} = Packet, StateData
         Packet :: message(),
         StateData :: state(), NewStateData :: state()) -> state().
 add_groupchat_message(From, FromNick, Subject, Packet, StateData, NewStateData) ->
-    case filter_message_hook(StateData, FromNick, Packet) of
+    case filter_message_hook(StateData, FromNick,
+			     strip_room_only_elements(Packet, StateData)) of
         drop ->
             StateData;
         NewPacket1 ->
@@ -1263,9 +1265,50 @@ add_stanza_id(#message{meta = Meta} = Packet, #state{jid = JID}) ->
 	    StanzaId = xmpp:get_meta(Packet, stanza_id, mod_mam:make_id()),
 	    Stripped = mod_mam:strip_my_stanza_id(Packet, JID#jid.lserver),
 	    ForHistory = xmpp:put_meta(Stripped, stanza_id, StanzaId),
-	    ToSend = xmpp:append_subtags(Packet, [#stanza_id{by = JID, id = integer_to_binary(StanzaId)}]),
+	    ToSend = xmpp:append_subtags(Stripped, [#stanza_id{by = JID, id = integer_to_binary(StanzaId)}]),
 	    {ForHistory, ToSend}
     end.
+
+%% Removes the elements from messages of occupants that only the room may
+%% add: muc#user (which conveys the real JID of the author) as well as
+%% stanza IDs and delayed delivery information claiming to be from the room.
+-spec strip_room_only_elements(message(), state()) -> message().
+strip_room_only_elements(Packet0, #state{jid = RoomJID}) ->
+    LRoomJID = jid:tolower(jid:remove_resource(RoomJID)),
+    Packet = mod_mam:strip_my_stanza_id(
+	       xmpp:remove_subtag(Packet0, #muc_user{}),
+	       RoomJID#jid.lserver),
+    Els = lists:filter(
+	    fun(El) -> not is_room_delay(El, LRoomJID) end,
+	    xmpp:get_els(Packet)),
+    xmpp:set_els(Packet, Els).
+
+-spec is_room_delay(xmpp_element() | fxml:xmlel(), ljid()) -> boolean().
+is_room_delay(#delay{from = From}, LRoomJID) ->
+    is_room_jid(From, LRoomJID);
+is_room_delay(#xmlel{} = El, LRoomJID) ->
+    case xmpp:get_ns(El) of
+	?NS_DELAY ->
+	    try xmpp:decode(El) of
+		#delay{from = From} -> is_room_jid(From, LRoomJID)
+	    catch _:{xmpp_codec, _} -> false
+	    end;
+	<<"jabber:x:delay">> ->
+	    try jid:decode(fxml:get_tag_attr_s(<<"from">>, El)) of
+		From -> is_room_jid(From, LRoomJID)
+	    catch _:{bad_jid, _} -> false
+	    end;
+	_ ->
+	    false
+    end;
+is_room_delay(_, _) ->
+    false.
+
+-spec is_room_jid(jid() | undefined, ljid()) -> boolean().
+is_room_jid(#jid{} = JID, LRoomJID) ->
+    jid:tolower(JID) == LRoomJID;
+is_room_jid(_, _) ->
+    false.
 
 -spec process_normal_message(jid(), message(), state()) -> state().
 process_normal_message(From, #message{lang = Lang} = Pkt, StateData) ->
