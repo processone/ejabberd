@@ -48,6 +48,7 @@ single_cases() ->
       single_test(http_list_tuple),
       single_test(http_list_tuple_map),
       single_test(adhoc_list_commands),
+      single_test(adhoc_user_fields),
       single_test(adhoc_apiversion),
       single_test(adhoc_apizero),
       single_test(adhoc_apione),
@@ -214,6 +215,13 @@ page(Config, Tail) ->
 adhoc_list_commands(Config) ->
     {ok, Result} = get_items(Config, <<"api-commands">>),
     true = lists:keymember(<<"api-commands/command_test_binary">>, #disco_item.node, Result),
+    suite:disconnect(Config).
+
+adhoc_user_fields(Config) ->
+    {ok, _Sid, Fields} = get_form(Config, <<"api-commands/get_roster_count">>),
+    ?match([<<"user">>, <<"host">>],
+           [Var || #xdata_field{var = Var} <- Fields,
+                   Var == <<"user">> orelse Var == <<"host">>]),
     suite:disconnect(Config).
 
 get_items(Config, Node) ->
