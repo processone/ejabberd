@@ -55,6 +55,7 @@ start(normal, _Args) ->
 		maybe_add_nameservers(),
 		case ejabberd_sup:start_link() of
 		    {ok, SupPid} ->
+			ejabberd_config:update_shared_key(),
 			ejabberd_system_monitor:start(),
 			register_elixir_config_hooks(),
 			ejabberd_cluster:wait_for_sync(infinity),

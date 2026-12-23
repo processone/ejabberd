@@ -55,19 +55,23 @@ join(Node) ->
         {Node, _} ->
             {error, {not_master, Node}};
         {_, pong} ->
-            ejabberd_config:update_shared_key(Node),
-            application:stop(ejabberd),
-            application:stop(mnesia),
-            mnesia:delete_schema([node()]),
-            application:start(mnesia),
-            case mnesia:change_config(extra_db_nodes, [Node]) of
-                {ok, _} ->
-                    replicate_database(Node),
-                    wait_for_sync(infinity),
+            case ejabberd_config:update_shared_key(Node) of
+                {error, Err} ->
+                    {error, {unable_to_retrieve_shared_key, Err}};
+                _ ->
+                    application:stop(ejabberd),
                     application:stop(mnesia),
-                    application:start(ejabberd);
-                {error, Reason} ->
-                    {error, Reason}
+                    mnesia:delete_schema([node()]),
+                    application:start(mnesia),
+                    case mnesia:change_config(extra_db_nodes, [Node]) of
+                        {ok, _} ->
+                            replicate_database(Node),
+                            wait_for_sync(infinity),
+                            application:stop(mnesia),
+                            application:start(ejabberd);
+                        {error, Reason} ->
+                            {error, Reason}
+                    end
             end;
         _ ->
             {error, {no_ping, Node}}

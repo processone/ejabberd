@@ -91,7 +91,6 @@ load(Path) ->
 		[named_table, public, {read_concurrency, true}]),
     case load_file(ConfigFile) of
 	ok ->
-            update_shared_key(),
 	    set_node_start(UnixTime),
 	    ?INFO_MSG("Configuration loaded successfully", []);
 	Err ->
@@ -1003,31 +1002,55 @@ set_fqdn() ->
 %% @format-begin
 
 %% Called when loading configuration
+-spec update_shared_key() -> ok.
 update_shared_key() ->
-    Key = case read_shared_key() of
-              StoredKey when is_binary(StoredKey) ->
-                  StoredKey;
-              not_found ->
-                  str:sha(
-                      p1_rand:get_string())
-          end,
-    write_shared_key(Key).
+    case read_shared_key() of
+	{StoredKey, false} when is_binary(StoredKey) ->
+	    set_option(shared_key, StoredKey);
+	{StoredKey, true} when is_binary(StoredKey) ->
+	    case lists:sort(ejabberd_cluster:get_nodes()) of
+		[Node | _] when Node /= node() ->
+		    case update_shared_key(Node) of
+			{error, _} ->
+			    set_option(shared_key, StoredKey);
+			_ ->
+			    ok
+		    end;
+		_ ->
+		    set_option(shared_key, StoredKey)
+	    end;
+	not_found ->
+	    Key = str:sha(p1_rand:get_string()),
+	    write_shared_key(Key, true)
+    end.
 
 %% Called when joining another node
+-spec update_shared_key(node()) -> ok | {error, any()}.
 update_shared_key(Node) ->
-    Key = rpc:call(Node, ?MODULE, get_shared_key, [], ejabberd_option:rpc_timeout()),
-    write_shared_key(Key).
+    case rpc:call(Node, ?MODULE, get_shared_key, [], ejabberd_option:rpc_timeout()) of
+	{badrpc, Err} ->
+	    {error, Err};
+	Key ->
+	    write_shared_key(Key, false),
+	    ok
+    end.
 
+-spec read_shared_key() -> {binary(), boolean()} | not_found.
 read_shared_key() ->
     case file:read_file(shared_key_path()) of
         {ok, StoredKey} ->
-            StoredKey;
+            try binary_to_term(StoredKey, [safe])
+            catch error:badarg ->
+                {StoredKey, false}
+            end;
         _ ->
             not_found
     end.
 
-write_shared_key(Key) ->
-    ok = file:write_file(shared_key_path(), Key),
+-spec write_shared_key(binary(), boolean()) -> ok.
+write_shared_key(Key, GeneratedByUs) ->
+    Bin = term_to_binary({Key, GeneratedByUs}),
+    ok = file:write_file(shared_key_path(), Bin),
     set_option(shared_key, Key).
 
 %% Function copied from ejabberd_mnesia.erl
