@@ -418,8 +418,8 @@ delete_group(Host, Group) ->
     end,
     Mod:delete_group(Host, Group).
 
--spec get_groups_opts_cached(binary(), binary(), map()) -> {group_options() | error, map()}.
-get_groups_opts_cached(Host1, Group1, Cache) ->
+-spec get_group_opts_cached(binary(), binary(), map()) -> {group_options() | error, map()}.
+get_group_opts_cached(Host1, Group1, Cache) ->
     {Host, Group} = split_grouphost(Host1, Group1),
     Key = {Group, Host},
     case Cache of
@@ -487,7 +487,7 @@ get_user_groups(US) ->
     UG ++ get_groups_with_wildcards(Host, both).
 
 get_group_opt_cached(Host, Group, Opt, Default, Cache) ->
-    case get_groups_opts_cached(Host, Group, Cache) of
+    case get_group_opts_cached(Host, Group, Cache) of
 	{error, _} -> Default;
 	{Opts, _} ->
 	    proplists:get_value(Opt, Opts, Default)
@@ -509,7 +509,7 @@ get_online_users(Host) ->
 -spec get_group_users_cached(binary(), binary(), map()) -> [{binary(), binary()}].
 get_group_users_cached(Host1, Group1, Cache) ->
     {Host, Group} = split_grouphost(Host1, Group1),
-    case get_groups_opts_cached(Host, Group, Cache) of
+    case get_group_opts_cached(Host, Group, Cache) of
 	{error, _} ->
 	    [];
 	{Opts, _} ->
@@ -645,7 +645,7 @@ get_user_displayed_groups(US) ->
     {Groups, Cache} =
     lists:foldl(
 	fun(Group, {Groups, Cache}) ->
-	    case get_groups_opts_cached(Host, Group, Cache) of
+	    case get_group_opts_cached(Host, Group, Cache) of
 		{error, Cache2} ->
 		    {Groups, Cache2};
 		{Opts, Cache3} ->
@@ -659,7 +659,7 @@ get_user_displayed_groups(US) ->
 	end, {[], #{}}, get_user_groups(US)),
     lists:foldl(
 	fun(Group, {Groups0, Cache0}) ->
-	    case get_groups_opts_cached(Host, Group, Cache0) of
+	    case get_group_opts_cached(Host, Group, Cache0) of
 		{error, Cache1} ->
 		    {Groups0, Cache1};
 		{Opts, Cache2} ->
