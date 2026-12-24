@@ -4,6 +4,7 @@
 -module(mod_invites_opt).
 
 -export([access_create_account/1]).
+-export([captcha_if_inviter_invited/1]).
 -export([db_type/1]).
 -export([landing_page/1]).
 -export([max_invites/1]).
@@ -17,6 +18,12 @@ access_create_account(Opts) when is_map(Opts) ->
     gen_mod:get_opt(access_create_account, Opts);
 access_create_account(Host) ->
     gen_mod:get_module_opt(Host, mod_invites, access_create_account).
+
+-spec captcha_if_inviter_invited(gen_mod:opts() | global | binary()) -> boolean().
+captcha_if_inviter_invited(Opts) when is_map(Opts) ->
+    gen_mod:get_opt(captcha_if_inviter_invited, Opts);
+captcha_if_inviter_invited(Host) ->
+    gen_mod:get_module_opt(Host, mod_invites, captcha_if_inviter_invited).
 
 -spec db_type(gen_mod:opts() | global | binary()) -> atom().
 db_type(Opts) when is_map(Opts) ->

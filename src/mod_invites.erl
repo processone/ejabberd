@@ -47,7 +47,7 @@
          generate_invite/2, generate_reset_token/2, list_invites/1]).
 
 %% helpers
--export([create_account_allowed/2, create_account_invite/4, get_invite/2, get_invites_tree_t/2,
+-export([create_account_allowed/2, create_account_invite/4, get_invite/2, get_invite_by_invitee_t/2, get_invites_tree_t/2,
          get_max_invites/2, is_not_max_invites_exceeded/2, is_expired/1, is_reserved/3, is_token_valid/2,
          overuse_limit/0, roster_add/2, send_presence/3, set_invitee/3, set_invitee/5, token_uri/1,
          transaction/2, xdata_field/3]).
@@ -170,6 +170,18 @@ mod_doc() ->
                      "to do in-band registration (IBR) if the sending user is allowed by this rule. "
                      "Users from the `admin` ACL are always allowed to create those invites."),
               example => ["mod_invites:", "  access_create_account: local"]}},
+           {captcha_if_inviter_invited,
+            #{value => "true | false",
+              desc =>
+                  ?T("When _`mod_register`_ option 'captcha_protected' is enabled, a valid "
+                     "invitation registers an account without solving the CAPTCHA. With this "
+                     "option set to 'true', the CAPTCHA is asked nevertheless if the inviter "
+                     "has registered with an invitation too. This way one solved CAPTCHA, or "
+                     "one invitation created by an administrator, can't lead to an unlimited "
+                     "chain of accounts registered without CAPTCHA. An inviter is known to be "
+                     "invited as long as that invitation is stored: it is not after "
+                     "_`cleanup_expired_invite_tokens`_ API removed it, or after the account "
+                     "that created it was removed. The default value is 'false'.")}},
            {db_type,
             #{value => "mnesia | sql",
               desc =>
@@ -269,6 +281,7 @@ mod_doc() ->
 -spec mod_options(binary()) -> [{landing_page, none | auto | binary()} | {atom(), any()}].
 mod_options(Host) ->
     [{access_create_account, none},
+     {captcha_if_inviter_invited, false},
      {db_type, ejabberd_config:default_db(Host, ?MODULE)},
      {landing_page, none},
      {max_invites, infinity},
@@ -313,6 +326,8 @@ stop(_Host) ->
 
 mod_opt_type(access_create_account) ->
     econf:acl();
+mod_opt_type(captcha_if_inviter_invited) ->
+    econf:bool();
 mod_opt_type(db_type) ->
     econf:db_type(?MODULE);
 mod_opt_type(landing_page) ->

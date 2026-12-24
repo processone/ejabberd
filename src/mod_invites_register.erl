@@ -297,12 +297,26 @@ captcha_needed(Server, #invite_token{token = Token}) ->
     mod_register_opt:captcha_protected(Server)
         andalso not stands_for_captcha(can_create_account_or_change_pw(Server, Token)).
 
-stands_for_captcha({true, #invite_token{type = roster_only, inviter = {User, Host}}}) ->
-    mod_invites:create_account_allowed(Host, jid:make(User, Host)) == ok;
-stands_for_captcha({true, _Invite}) ->
-    true;
+stands_for_captcha({true, #invite_token{type = roster_only, inviter = {User, Host}} = Invite}) ->
+    mod_invites:create_account_allowed(Host, jid:make(User, Host)) == ok
+        andalso not captcha_for_inviter(Invite);
+stands_for_captcha({true, Invite}) ->
+    not captcha_for_inviter(Invite);
 stands_for_captcha(false) ->
     false.
+
+%% With captcha_if_inviter_invited, the token of an inviter that registered
+%% with an invitation itself doesn't stand for the CAPTCHA. If that can't be
+%% looked up, the CAPTCHA is asked.
+captcha_for_inviter(#invite_token{inviter = {<<>>, _Host}}) ->
+    false;
+captcha_for_inviter(#invite_token{inviter = {_User, Host} = Inviter}) ->
+    mod_invites_opt:captcha_if_inviter_invited(Host)
+        andalso mod_invites:transaction(Host,
+                                        fun() ->
+                                           mod_invites:get_invite_by_invitee_t(Host, Inviter)
+                                        end)
+                =/= {error, not_found}.
 
 check_captcha(true, #register{xdata = #xdata{} = X}, #iq{lang = Lang} = IQ) ->
     XdataC =

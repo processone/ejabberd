@@ -150,6 +150,7 @@ single_cases() ->
       single_test(ibr_subscription),
       single_test(ibr_conflict),
       single_test(ibr_captcha),
+      single_test(ibr_captcha_if_inviter_invited),
       single_test(http),
       single_test(create_invite_page),
       single_test(reset_token)]}.
@@ -924,6 +925,81 @@ ibr_captcha(Config0) ->
     mod_invites:expire_invites(<<>>, Server),
     mod_invites:cleanup_expired(),
     disconnect(Config2).
+
+%% With captcha_if_inviter_invited, an invitation stands for the CAPTCHA only
+%% if its inviter didn't register with an invitation.
+ibr_captcha_if_inviter_invited(Config0) ->
+    Server = ?config(server, Config0),
+    OldRegisterOpts = gen_mod:get_module_opts(Server, mod_register),
+    OldInvitesOpts = gen_mod:get_module_opts(Server, mod_invites),
+    update_module_opts(Server,
+                       mod_register,
+                       gen_mod:set_opt(captcha_protected, true, OldRegisterOpts)),
+    InvitesOpts =
+        gen_mod:set_opt(access_create_account, all, OldInvitesOpts),
+    update_module_opts(Server, mod_invites, InvitesOpts),
+    Direct = <<"ibr_captcha_direct">>,
+    Invited = <<"ibr_captcha_invited">>,
+    ok = ejabberd_auth:try_register(Direct, Server, <<"mySecret">>),
+    Register =
+        fun(C0, #invite_token{token = Token}, Username) ->
+           C = reconnect(C0),
+           ?match(#iq{type = result}, send_pars(C, Token)),
+           #iq{type = Type} = send_iq_register(C, Username),
+           ?match(Type,
+                  case ejabberd_auth:user_exists(Username, Server) of
+                      true ->
+                          result;
+                      false ->
+                          error
+                  end),
+           {C, Type}
+        end,
+    {Config1, result} =
+        Register(Config0, create_account_invite(Server, {<<>>, Server}), Invited),
+
+    %% Disabled by default: who the inviter is doesn't matter
+    {Config2, result} =
+        Register(Config1, create_account_invite(Server, {Invited, Server}), <<"ibr_captcha_a">>),
+
+    update_module_opts(Server,
+                       mod_invites,
+                       gen_mod:set_opt(captcha_if_inviter_invited, true, InvitesOpts)),
+    {Config3, error} =
+        Register(Config2, create_account_invite(Server, {Invited, Server}), <<"ibr_captcha_b">>),
+    ?match(#iq{type = result, sub_els = [#register{xdata = #xdata{}}]},
+           send_get_iq_register(Config3)),
+    {Config4, error} =
+        Register(Config3,
+                 mod_invites:create_roster_invite(Server, {Invited, Server}),
+                 <<"ibr_captcha_c">>),
+    {Config5, result} =
+        Register(Config4, create_account_invite(Server, {<<>>, Server}), <<"ibr_captcha_d">>),
+    {Config6, result} =
+        Register(Config5, create_account_invite(Server, {Direct, Server}), <<"ibr_captcha_e">>),
+    {Config7, result} =
+        Register(Config6,
+                 mod_invites:create_roster_invite(Server, {Direct, Server}),
+                 <<"ibr_captcha_f">>),
+    %% The account made with a roster invitation is an invited one too
+    {Config8, error} =
+        Register(Config7,
+                 create_account_invite(Server, {<<"ibr_captcha_f">>, Server}),
+                 <<"ibr_captcha_g">>),
+
+    [ejabberd_auth:remove_user(U, Server)
+     || U
+            <- [Direct,
+                Invited,
+                <<"ibr_captcha_a">>,
+                <<"ibr_captcha_d">>,
+                <<"ibr_captcha_e">>,
+                <<"ibr_captcha_f">>]],
+    update_module_opts(Server, mod_invites, OldInvitesOpts),
+    update_module_opts(Server, mod_register, OldRegisterOpts),
+    mod_invites:expire_invites(<<>>, Server),
+    mod_invites:cleanup_expired(),
+    disconnect(Config8).
 
 ibr_conflict(Config0) ->
     Server = ?config(server, Config0),
