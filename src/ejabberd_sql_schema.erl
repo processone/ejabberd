@@ -38,32 +38,57 @@
 start(Host) ->
     case should_update_schema(Host) of
         true ->
-            case table_exists(Host, <<"schema_version">>) of
-                true ->
-                    ok;
-                false ->
-                    SchemaInfo =
-                        ejabberd_sql:sql_query(
-                          Host,
-                          fun(DBType, DBVersion) ->
-                                  #sql_schema_info{
-                                     db_type = DBType,
-                                     db_version = DBVersion,
-                                     multihost_schema = ejabberd_sql:use_multihost_schema()}
-                          end),
-                    Table = filter_table_sh(SchemaInfo, schema_table()),
-                    Res = create_table(Host, SchemaInfo, Table),
-                    case Res of
-                        {error, Error} ->
-                            ?ERROR_MSG("Failed to create table ~s: ~p",
-                                       [Table#sql_table.name, Error]),
-                            {error, Error};
-                        _ ->
-                            ok
-                    end
-            end;
+            with_schema_lock(Host, fun() -> create_schema_table(Host) end);
         false ->
             ok
+    end.
+
+create_schema_table(Host) ->
+    case table_exists(Host, <<"schema_version">>) of
+        true ->
+            ok;
+        false ->
+            SchemaInfo =
+                ejabberd_sql:sql_query(
+                  Host,
+                  fun(DBType, DBVersion) ->
+                          #sql_schema_info{
+                             db_type = DBType,
+                             db_version = DBVersion,
+                             multihost_schema = ejabberd_sql:use_multihost_schema()}
+                  end),
+            Table = filter_table_sh(SchemaInfo, schema_table()),
+            Res = create_table(Host, SchemaInfo, Table),
+            case Res of
+                {error, Error} ->
+                    ?ERROR_MSG("Failed to create table ~s: ~p",
+                               [Table#sql_table.name, Error]),
+                    {error, Error};
+                _ ->
+                    ok
+            end
+    end.
+
+%% Nodes that share one PostgreSQL check and change its schema one at a time:
+%% the check and the change run in one transaction that holds an advisory lock,
+%% so a node waits for the tables another one is creating and then finds them.
+with_schema_lock(Host, F) ->
+    case ejabberd_option:sql_type(Host) of
+        pgsql ->
+            case ejabberd_sql:sql_transaction(
+                   Host,
+                   fun() ->
+                           ejabberd_sql:sql_query_t(
+                             <<"SELECT pg_advisory_xact_lock("
+                               "hashtext('ejabberd_sql_schema'))">>),
+                           F()
+                   end,
+                   ejabberd_option:update_sql_schema_timeout(), 1) of
+                {atomic, Res} -> Res;
+                {aborted, Reason} -> error(Reason)
+            end;
+        _ ->
+            F()
     end.
 
 schema_table() ->
@@ -864,47 +889,52 @@ preprocess_schemas(SchemaInfo, Schemas) ->
 update_schema(Host, Module, RawSchemas) ->
     case should_update_schema(Host) of
         true ->
-            SchemaInfo =
-                ejabberd_sql:sql_query(
-                  Host,
-                  fun(DBType, DBVersion) ->
-                          #sql_schema_info{
-                             db_type = DBType,
-                             db_version = DBVersion,
-                             multihost_schema = ejabberd_sql:use_multihost_schema()}
-                  end),
-            Schemas = preprocess_schemas(SchemaInfo, RawSchemas),
-            Version = get_current_version(Host, Module, Schemas),
-            LastSchema = lists:max(Schemas),
-            LastVersion = LastSchema#sql_schema.version,
-            case Version of
-                _ when Version < 0 ->
-                    ?ERROR_MSG("Can't update SQL schema for module ~p, please do it manually", [Module]),
-                    error;
-                0 ->
-                    create_tables(Host, Module, SchemaInfo, LastSchema);
-                LastVersion ->
-                    ok;
-                _ when LastVersion < Version ->
-                    ?ERROR_MSG("The current SQL schema for module ~p is ~p, but the latest known schema in the module is ~p", [Module, Version, LastVersion]),
-                    error;
-                _ ->
-                    lists:foldl(
-                      fun(Schema, Res) ->
-                              if
-                                  Schema#sql_schema.version > Version ->
-                                      case do_update_schema(Host, Module,
-                                                       SchemaInfo, Schema) of
-                                          {atomic, _} -> Res;
-                                          _ -> error
-                                      end;
-                                  true ->
-                                      Res
-                              end
-                      end, ok, lists:sort(Schemas))
-            end;
+            with_schema_lock(
+              Host,
+              fun() -> do_update_schemas(Host, Module, RawSchemas) end);
         false ->
             ok
+    end.
+
+do_update_schemas(Host, Module, RawSchemas) ->
+    SchemaInfo =
+        ejabberd_sql:sql_query(
+          Host,
+          fun(DBType, DBVersion) ->
+                  #sql_schema_info{
+                     db_type = DBType,
+                     db_version = DBVersion,
+                     multihost_schema = ejabberd_sql:use_multihost_schema()}
+          end),
+    Schemas = preprocess_schemas(SchemaInfo, RawSchemas),
+    Version = get_current_version(Host, Module, Schemas),
+    LastSchema = lists:max(Schemas),
+    LastVersion = LastSchema#sql_schema.version,
+    case Version of
+        _ when Version < 0 ->
+            ?ERROR_MSG("Can't update SQL schema for module ~p, please do it manually", [Module]),
+            error;
+        0 ->
+            create_tables(Host, Module, SchemaInfo, LastSchema);
+        LastVersion ->
+            ok;
+        _ when LastVersion < Version ->
+            ?ERROR_MSG("The current SQL schema for module ~p is ~p, but the latest known schema in the module is ~p", [Module, Version, LastVersion]),
+            error;
+        _ ->
+            lists:foldl(
+              fun(Schema, Res) ->
+                      if
+                          Schema#sql_schema.version > Version ->
+                              case do_update_schema(Host, Module,
+                                               SchemaInfo, Schema) of
+                                  {atomic, _} -> Res;
+                                  _ -> error
+                              end;
+                          true ->
+                              Res
+                      end
+              end, ok, lists:sort(Schemas))
     end.
 
 do_update_schema(Host, Module, SchemaInfo, Schema) ->
