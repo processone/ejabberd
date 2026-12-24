@@ -347,7 +347,16 @@ form_new_post(Username, Host, Password, {Id, Key}, Ip) ->
 %%%----------------------------------------------------------------------
 
 %% @format-begin
-captcha_enabled(Host) ->
+%% The page may be requested with a name that isn't a virtual host: then
+%% use the option of the first one
+captcha_enabled(HTTPHost) ->
+    Host =
+        case gen_mod:is_loaded(HTTPHost, mod_register) of
+            true ->
+                HTTPHost;
+            false ->
+                ejabberd_config:get_myname()
+        end,
     case mod_register_opt:captcha_protected(Host) of
         true ->
             case ejabberd_option:captcha_cmd() of
