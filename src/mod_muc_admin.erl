@@ -2124,7 +2124,7 @@ get_room_affiliations(Name, Service) ->
 			{ok, Affiliations} ->
 			    maps:fold(
 			      fun({Uname, Domain, _Res}, AffRecord, Acc) ->
-				      #affiliation{affiliation = Aff, reason = Reason} = AffRecord,
+				      {Aff, Reason} = affiliation_reason(AffRecord),
 				      Jid = makeencode(Uname, Domain),
 				      [{Jid, Aff, Reason} | Acc]
 			      end, [], Affiliations);
@@ -2149,7 +2149,7 @@ get_room_affiliations_v3(Name, Service) ->
 			{ok, Affiliations} ->
 			    maps:fold(
 			      fun({Uname, Domain, _Res}, AffRecord, Acc) ->
-				      #affiliation{affiliation = Aff, reason = Reason} = AffRecord,
+				      {Aff, Reason} = affiliation_reason(AffRecord),
 				      Jid = makeencode(Uname, Domain),
 				      [{Jid, Aff, Reason} | Acc]
 			      end, [], Affiliations);
@@ -2163,6 +2163,12 @@ get_room_affiliations_v3(Name, Service) ->
 	_ ->
 	    throw({error, "The room does not exist."})
     end.
+
+%% An affiliation as the room keeps it: the record, or as releases before
+%% 26.12 stored it.
+affiliation_reason(#affiliation{affiliation = Aff, reason = Reason}) -> {Aff, Reason};
+affiliation_reason({Aff, Reason}) -> {Aff, Reason};
+affiliation_reason(Aff) -> {Aff, <<>>}.
 
 get_room_history(Name, Service) ->
     case get_room_pid_validate(Name, Service, <<"service">>) of
