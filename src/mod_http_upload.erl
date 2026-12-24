@@ -563,7 +563,7 @@ process(_LocalPath, #request{method = 'PUT', host = Host, ip = IP,
     Request = Request0#request{host = redecode_url(Host)},
     try
 	{Proc, Slot} = parse_http_request(Request),
-	gen_server:call(Proc, {use_slot, Slot, Length}, ?CALL_TIMEOUT) of
+	use_slot(Proc, Slot, Length) of
 	{ok, Path, FileMode, DirMode, GetPrefix, Thumbnail, CustomHeaders} ->
 	    ?DEBUG("Storing file from ~ts for ~ts: ~ts",
 		   [encode_addr(IP), Host, Path]),
@@ -943,6 +943,28 @@ create_slot(#state{service_url = ServiceURL},
 	    ?ERROR_MSG("Error requesting upload slot for ~ts from <~ts>: ~p",
 		       [jid:encode(JID), ServiceURL, Reason]),
 	    {error, xmpp:err_service_unavailable()}
+    end.
+
+%% A slot is kept by the node that gave it: in a cluster the PUT may reach
+%% another node, which asks the others before it refuses the slot.
+-spec use_slot(atom(), slot(), non_neg_integer()) -> term().
+use_slot(Proc, Slot, Size) ->
+    case gen_server:call(Proc, {use_slot, Slot, Size}, ?CALL_TIMEOUT) of
+	{error, invalid_slot} ->
+	    use_remote_slot(Proc, Slot, Size, ejabberd_cluster:get_nodes() -- [node()]);
+	Result ->
+	    Result
+    end.
+
+-spec use_remote_slot(atom(), slot(), non_neg_integer(), [node()]) -> term().
+use_remote_slot(_Proc, _Slot, _Size, []) ->
+    {error, invalid_slot};
+use_remote_slot(Proc, Slot, Size, [Node | Nodes]) ->
+    try gen_server:call({Proc, Node}, {use_slot, Slot, Size}, ?CALL_TIMEOUT) of
+	{error, invalid_slot} -> use_remote_slot(Proc, Slot, Size, Nodes);
+	Result -> Result
+    catch exit:_ ->
+	    use_remote_slot(Proc, Slot, Size, Nodes)
     end.
 
 -spec add_slot(slot(), pos_integer(), state()) -> state().
