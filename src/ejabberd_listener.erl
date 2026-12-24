@@ -35,6 +35,10 @@
 -export([listen_options/0, listen_opt_type/1, validator/0]).
 -export([tls_listeners/0]).
 
+-ifdef(TEST).
+-export([provisional_udsocket_filename/2, get_definitive_udsocket_path/1]).
+-endif.
+
 -include("logger.hrl").
 
 -type transport() :: tcp | udp.
@@ -223,10 +227,9 @@ setup_provisional_udsocket_dir(DefinitivePath) ->
     ProvisionalPathAbsolute.
 
 get_provisional_udsocket_path(Path) ->
-    ReproducibleSecret = binary:part(crypto:hash(sha, misc:atom_to_binary(erlang:get_cookie())), 1, 8),
-    PathBase64 = misc:term_to_base64({ReproducibleSecret, Path}),
-    PathBuild = filename:join(misc:get_home(), PathBase64),
-    DestPath = filename:join(filename:dirname(Path), PathBase64),
+    Filename = provisional_udsocket_filename(erlang:get_cookie(), Path),
+    PathBuild = filename:join(misc:get_home(), Filename),
+    DestPath = filename:join(filename:dirname(Path), Filename),
     case {byte_size(DestPath) > 107, byte_size(PathBuild) > 107} of
         {false, _} ->
             DestPath;
@@ -240,10 +243,17 @@ get_provisional_udsocket_path(Path) ->
             throw({error_socket_path_too_long, Path})
     end.
 
+%% Base64 may contain "/", which would split the file name: use "_" instead
+provisional_udsocket_filename(Cookie, Path) ->
+    ReproducibleSecret = binary:part(crypto:hash(sha, misc:atom_to_binary(Cookie)), 1, 8),
+    PathBase64 = misc:term_to_base64({ReproducibleSecret, Path}),
+    binary:replace(PathBase64, <<"/">>, <<"_">>, [global]).
+
 get_definitive_udsocket_path(<<"unix", _>> = Unix) ->
     Unix;
 get_definitive_udsocket_path(ProvisionalPath) ->
-    PathBase64 = filename:basename(ProvisionalPath),
+    Filename = filename:basename(ProvisionalPath),
+    PathBase64 = binary:replace(Filename, <<"_">>, <<"/">>, [global]),
     {term, {_, Path}} = misc:base64_to_term(PathBase64),
     relative_socket_to_mnesia(Path).
 
