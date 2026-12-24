@@ -349,6 +349,9 @@ disconnect(Config) ->
     receive {xmlstreamend, <<"stream:stream">>} -> ok end,
     flush(Config),
     ok = recv_call(Config, close),
+    %% The server may close the connection before we do: that 'closed' came
+    %% after the flush, and the next connection of the test would read it
+    flush(Config),
     ct:comment("Disconnected"),
     set_opt(receiver, undefined, Config).
 
