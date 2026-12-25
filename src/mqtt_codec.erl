@@ -731,12 +731,12 @@ decode_prop(Pkt, 42, Data) ->
     decode_bool_prop(Pkt, shared_subscription_available, Data);
 decode_prop(Pkt, 11, Data) when Pkt == publish; Pkt == subscribe ->
     case decode_varint(Data) of
-        {ID, Bin} when Pkt == publish ->
+        {ID, Bin} when Pkt == publish, ID > 0 ->
             {subscription_identifier, [ID], Bin};
-        {ID, Bin} when Pkt == subscribe ->
+        {ID, Bin} when Pkt == subscribe, ID > 0 ->
             {subscription_identifier, ID, Bin};
         _ ->
-            err({bad_property, publish, subscription_identifier})
+            err({bad_property, Pkt, subscription_identifier})
      end;
 decode_prop(Pkt, 41, Data) ->
     decode_bool_prop(Pkt, subscription_identifiers_available, Data);
