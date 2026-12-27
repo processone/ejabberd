@@ -187,6 +187,8 @@ get_request(_Config, URL0, Data) ->
     Body = Data,
     ct:comment("Request had Etag"),
     Etag = ?match({_, Etag}, lists:keyfind("etag", 1, Headers), Etag),
+    ct:comment("Etag is a quoted string"),
+    ?match({$", $"}, {hd(Etag), lists:last(Etag)}),
     ct:comment("Request had Last-Modified"),
     LM = ?match({_, LM}, lists:keyfind("last-modified", 1, Headers), LM),
     ct:comment("Response had correct Content-Security-Policy"),
@@ -195,7 +197,7 @@ get_request(_Config, URL0, Data) ->
 	?match({_, "nosniff"}, lists:keyfind("x-content-type-options", 1, Headers)),
     ct:comment("Request with Etag are handled correctly"),
     {ok, {{"HTTP/1.1", 304, _}, _, _}} =
-	httpc:request(get, {URL, [{"If-None-Match", ["\"",Etag,"\""]}]}, [], [{body_format, binary}]),
+	httpc:request(get, {URL, [{"If-None-Match", Etag}]}, [], [{body_format, binary}]),
     ct:comment("Request with If-Modified-Since are handled correctly"),
     {ok, {{"HTTP/1.1", 304, _}, _, _}} =
 	httpc:request(get, {URL, [{"If-Modified-Since", LM}]}, [], [{body_format, binary}]).

@@ -758,7 +758,7 @@ make_file_output(State, Status, Headers, FileName, RequestHeaders) ->
 	{ok, #file_info{size = Size, mtime = MTime} = FI} ->
 	    Etag = list_to_binary(httpd_util:create_etag(FI)),
 	    ExtraHeaders = [{<<"Last-Modified">>, httpd_util:rfc1123_date(MTime)},
-			    {<<"ETag">>, Etag}],
+			    {<<"ETag">>, <<$", Etag/binary, $">>}],
 	    case process_etags(Etag, RequestHeaders) of
 		false ->
 		    case process_if_modified_since(MTime, RequestHeaders) of
