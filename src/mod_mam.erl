@@ -1483,8 +1483,8 @@ select(LServer, JidRequestor, JidArchive, Query, RSM, MsgType) ->
     select(LServer, JidRequestor, JidArchive, Query, RSM, MsgType, all).
 
 select(_LServer, JidRequestor, JidArchive, Query, RSM,
-       {groupchat, _Role, #state{config = #config{mam = false},
-				 history = History}} = MsgType, _Flags) ->
+       {groupchat, Role, #state{config = #config{mam = false},
+				history = History} = MUCState} = MsgType, _Flags) ->
     Start = proplists:get_value(start, Query),
     End = proplists:get_value('end', Query),
     #lqueue{queue = Q} = History,
@@ -1502,7 +1502,7 @@ select(_LServer, JidRequestor, JidArchive, Query, RSM,
 					    timestamp = Now,
 					    peer = undefined,
 					    nick = Nick,
-					    packet = Pkt},
+					    packet = mod_muc_room:history_packet(Pkt, Role, MUCState)},
 					 MsgType, JidRequestor, JidArchive) of
 			      {ok, Msg} ->
 				  [{integer_to_binary(TS), TS, Msg}];

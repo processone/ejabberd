@@ -28,6 +28,7 @@
 -export([get_room_affiliations/1]).
 
 -export([get_room_affiliation/2]).
+-export([history_packet/3]).
 
 -author('alexey@process-one.net').
 
@@ -3333,11 +3334,7 @@ add_message_to_history(FromNick, FromJID, Packet, StateData) ->
 	    TimeStamp = misc:usec_to_now(StanzaId),
 	    AddrPacket = case (StateData#state.config)#config.anonymous of
 			     true -> Packet;
-			     false ->
-				 Addresses = #addresses{
-						list = [#address{type = ofrom,
-								 jid = FromJID}]},
-				 xmpp:set_subtag(Packet, Addresses)
+			     false -> xmpp:put_meta(Packet, history_from, FromJID)
 			 end,
 	    TSPacket = misc:add_delay_info(
 			 AddrPacket, StateData#state.jid, TimeStamp),
@@ -3385,13 +3382,25 @@ remove_from_history({U1, S1}, OriginId, #state{history = #lqueue{queue = Queue} 
 	end, {p1_queue:new(), none}, Queue),
     {StateData#state{history = LQueue#lqueue{queue = NewQ}}, StanzaId}.
 
+%% A message of the history as it is given to an occupant with a role.
+-spec history_packet(message(), role(), state()) -> message().
+history_packet(Packet, Role, #state{config = Config}) ->
+    case xmpp:get_meta(Packet, history_from, undefined) of
+	#jid{} = From when Role == moderator; not Config#config.anonymous ->
+	    Addresses = #addresses{list = [#address{type = ofrom, jid = From}]},
+	    xmpp:set_subtag(Packet, Addresses);
+	_ ->
+	    Packet
+    end.
+
 -spec send_history(jid(), [lqueue_elem()], state()) -> ok.
 send_history(JID, History, StateData) ->
+    Role = get_role(JID, StateData),
     lists:foreach(
       fun({Nick, Packet, _HaveSubject, _TimeStamp, _Size}) ->
 	      ejabberd_router:route(
 		xmpp:set_from_to(
-		  Packet,
+		  history_packet(Packet, Role, StateData),
 		  jid:replace_resource(StateData#state.jid, Nick),
 		  JID))
       end, History).
