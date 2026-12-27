@@ -629,6 +629,7 @@ process(_LocalPath, #request{method = Method, host = Host, ip = IP, headers = Re
 					 $", FileName/binary, $">>}]
 			       end,
 		    Headers2 = [{<<"Content-Type">>, ContentType},
+				{<<"Accept-Ranges">>, <<"bytes">>},
 				{<<"X-Content-Type-Options">>, <<"nosniff">>},
 				{<<"Content-Security-Policy">>, <<"sandbox; default-src 'none'">>} | Headers1],
 		    Headers3 = ejabberd_http:apply_custom_headers(Headers2, CustomHeaders),

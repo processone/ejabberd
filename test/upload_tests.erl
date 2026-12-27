@@ -44,6 +44,7 @@ single_cases() ->
       single_test(get_max_size),
       single_test(slot_request),
       single_test(put_get_request),
+      single_test(range_request),
       single_test(invalid_requests),
       single_test(max_size_exceed)]}.
 
@@ -92,6 +93,65 @@ put_get_request(Config) ->
 	      put_request(Config, PutURL, Data),
 	      get_request(Config, GetURL, Data)
       end, namespaces()),
+    disconnect(Config).
+
+range_request(Config) ->
+    {GetURL, PutURL, _Filename, Size} = slot_request(Config, ?NS_HTTP_UPLOAD_0),
+    Data = p1_rand:bytes(Size),
+    put_request(Config, PutURL, Data),
+    URL = binary_to_list(GetURL),
+    Get = fun(Headers) ->
+		  {ok, {{_, Code, _}, RespHeaders, Body}} =
+		      httpc:request(get, {URL, Headers}, [], [{body_format, binary}]),
+		  {Code, proplists:get_value("content-range", RespHeaders), Body, RespHeaders}
+	  end,
+    Range = fun(Value) -> Get([{"Range", Value}]) end,
+    ContentRange = fun(First, Last) ->
+			   lists:flatten(io_lib:format("bytes ~B-~B/~B", [First, Last, Size]))
+		   end,
+    ct:comment("Range support is advertised"),
+    {200, undefined, Data, FullHeaders} = Get([]),
+    ?match({_, "bytes"}, lists:keyfind("accept-ranges", 1, FullHeaders)),
+    {_, Etag} = lists:keyfind("etag", 1, FullHeaders),
+    {_, LM} = lists:keyfind("last-modified", 1, FullHeaders),
+    ct:comment("Satisfiable ranges"),
+    End = Size - 1,
+    Middle = Size div 2,
+    lists:foreach(
+      fun({Value, First, Last}) ->
+	      Part = binary:part(Data, First, Last - First + 1),
+	      Expected = ContentRange(First, Last),
+	      ?match({206, Expected, Part, _}, Range(Value))
+      end,
+      [{"bytes=0-", 0, End},
+       {"bytes=0-0", 0, 0},
+       {"BYTES=0-0", 0, 0},
+       {"bytes=-1", End, End},
+       {"bytes=-" ++ integer_to_list(Size + 1), 0, End},
+       {"bytes=0-" ++ integer_to_list(Size), 0, End},
+       {"bytes=" ++ integer_to_list(Middle) ++ "-", Middle, End}]),
+    ct:comment("Unsatisfiable ranges"),
+    Unsatisfied = "bytes */" ++ integer_to_list(Size),
+    lists:foreach(
+      fun(Value) ->
+	      ?match({416, Unsatisfied, <<>>, _}, Range(Value))
+      end,
+      ["bytes=" ++ integer_to_list(Size) ++ "-", "bytes=-0"]),
+    ct:comment("Invalid and unsupported ranges are ignored"),
+    lists:foreach(
+      fun(Value) ->
+	      ?match({200, undefined, Data, _}, Range(Value))
+      end,
+      ["bytes=-", "bytes=1-0", "bytes=a-b", "bytes=0-0,-1", "lines=0-0"]),
+    ct:comment("If-Range"),
+    lists:foreach(
+      fun({Value, Code}) ->
+	      ?match({Code, _, _, _}, Get([{"Range", "bytes=0-0"}, {"If-Range", Value}]))
+      end,
+      [{Etag, 206}, {LM, 206}, {"\"other\"", 200}, {"W/" ++ Etag, 200},
+       {"Thu, 01 Jan 1970 00:00:00 GMT", 200}]),
+    ct:comment("If-None-Match takes precedence"),
+    ?match({304, undefined, _, _}, Get([{"Range", "bytes=0-0"}, {"If-None-Match", Etag}])),
     disconnect(Config).
 
 invalid_requests(Config) ->

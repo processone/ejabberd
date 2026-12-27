@@ -170,17 +170,21 @@ send_text(State, Text) ->
 	    exit(normal)
     end.
 
-send_file(State, Fd, Size, FileName) ->
+send_file(_State, _Fd, _Offset, 0, _FileName) ->
+    %% file:sendfile/5 would send the whole file if the length is 0
+    ok;
+send_file(State, Fd, Offset, Length, FileName) ->
     try
 	case State#state.sockmod of
 	    gen_tcp ->
-		{ok, _} = file:sendfile(Fd, State#state.socket, 0, Size, []),
+		{ok, _} = file:sendfile(Fd, State#state.socket, Offset, Length, []),
 		ok;
 	    _ ->
-		case file:read(Fd, ?SEND_BUF) of
+		case file:pread(Fd, Offset, min(Length, ?SEND_BUF)) of
 		    {ok, Data} ->
 			send_text(State, Data),
-			send_file(State, Fd, Size, FileName);
+			Sent = iolist_size(Data),
+			send_file(State, Fd, Offset + Sent, Length - Sent, FileName);
 		    eof ->
 			ok
 		end
@@ -753,25 +757,74 @@ process_if_modified_since(MTime, RequestHeaders) ->
 	    false
     end.
 
+%% Only single byte ranges are supported. All other ranges are ignored, as allowed
+%% by RFC 9110, section 14.2.
+process_range(#state{request_method = 'GET'}, 200, Validators, Size, RequestHeaders) ->
+    Range = proplists:get_value('Range', RequestHeaders, <<>>),
+    IfRange = proplists:get_value('If-Range', RequestHeaders),
+    case IfRange == undefined orelse lists:member(IfRange, Validators) of
+	true -> make_range(parse_range(Range, Size), Size);
+	false -> make_range(full, Size)
+    end;
+process_range(_State, Status, _Validators, Size, _RequestHeaders) ->
+    {Status, [], 0, Size}.
+
+parse_range(Range, Size) ->
+    case re:run(Range, <<"^bytes=([0-9]{0,20})-([0-9]{0,20})$">>,
+		[caseless, {capture, all_but_first, binary}]) of
+	{match, [<<>>, <<>>]} ->
+	    full;
+	{match, [<<>>, SuffixLength]} ->
+	    case binary_to_integer(SuffixLength) of
+		N when N > 0, Size == 0 -> full;
+		N -> {max(0, Size - N), Size - 1}
+	    end;
+	{match, [First, <<>>]} ->
+	    {binary_to_integer(First), Size - 1};
+	{match, [First, Last]} ->
+	    case {binary_to_integer(First), binary_to_integer(Last)} of
+		{F, L} when F > L -> full;
+		{F, L} -> {F, min(L, Size - 1)}
+	    end;
+	nomatch ->
+	    full
+    end.
+
+make_range(full, Size) ->
+    {200, [], 0, Size};
+make_range({First, _Last}, Size) when First >= Size ->
+    {416, [{<<"Content-Range">>, <<"bytes */", (integer_to_binary(Size))/binary>>}], 0, 0};
+make_range({First, Last}, Size) ->
+    ContentRange = <<"bytes ", (integer_to_binary(First))/binary, "-",
+		     (integer_to_binary(Last))/binary, "/",
+		     (integer_to_binary(Size))/binary>>,
+    {206, [{<<"Content-Range">>, ContentRange}], First, Last - First + 1}.
+
 make_file_output(State, Status, Headers, FileName, RequestHeaders) ->
     case file:read_file_info(FileName) of
 	{ok, #file_info{size = Size, mtime = MTime} = FI} ->
 	    Etag = list_to_binary(httpd_util:create_etag(FI)),
-	    ExtraHeaders = [{<<"Last-Modified">>, httpd_util:rfc1123_date(MTime)},
-			    {<<"ETag">>, <<$", Etag/binary, $">>}],
+	    QuotedEtag = <<$", Etag/binary, $">>,
+	    LastModified = list_to_binary(httpd_util:rfc1123_date(MTime)),
+	    ExtraHeaders = [{<<"Last-Modified">>, LastModified},
+			    {<<"ETag">>, QuotedEtag}],
 	    case process_etags(Etag, RequestHeaders) of
 		false ->
 		    case process_if_modified_since(MTime, RequestHeaders) of
 			false ->
+			    {RangeStatus, RangeHeaders, Offset, Length} =
+				process_range(State, Status, [QuotedEtag, LastModified],
+					      Size, RequestHeaders),
+			    AllHeaders = RangeHeaders ++ ExtraHeaders ++ Headers,
 			    if
 				State#state.request_method == 'HEAD' ->
-				    make_headers(State, Status, <<"">>, ExtraHeaders ++ Headers, Size);
+				    make_headers(State, RangeStatus, <<"">>, AllHeaders, Length);
 				true ->
 				    case file:open(FileName, [raw, read]) of
 					{ok, Fd} ->
-					    EncodedHdrs = make_headers(State, Status, <<"">>, ExtraHeaders ++ Headers, Size),
+					    EncodedHdrs = make_headers(State, RangeStatus, <<"">>, AllHeaders, Length),
 					    send_text(State, EncodedHdrs),
-					    send_file(State, Fd, Size, FileName),
+					    send_file(State, Fd, Offset, Length, FileName),
 					    file:close(Fd),
 					    none;
 					{error, Why} ->
