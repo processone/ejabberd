@@ -446,6 +446,7 @@ master_slave_cases() ->
       master_slave_test(config_public_list),
       master_slave_test(config_password),
       master_slave_test(config_whois),
+      master_slave_test(config_whois_history),
       master_slave_test(config_members_only),
       master_slave_test(config_moderated),
       master_slave_test(config_private_messages),
@@ -1403,6 +1404,54 @@ config_whois_slave(Config) ->
 	recv_muc_presence(Config, PeerNickJID, available),
     ct:comment("Waiting for the room to become anonymous again (code '173')"),
     [173] = recv_config_change_message(Config),
+    ok = leave(Config),
+    disconnect(Config).
+
+config_whois_history_master(Config) ->
+    Room = muc_room_jid(Config),
+    MyNickJID = my_muc_jid(Config),
+    PeerNickJID = peer_muc_jid(Config),
+    Body = xmpp:mk_text(<<"written while everybody saw the JIDs">>),
+    ok = join_new(Config),
+    [172] = set_config(Config, [{whois, anyone}]),
+    send(Config, #message{to = Room, type = groupchat, body = Body}),
+    #message{type = groupchat, from = MyNickJID,
+	     body = Body} = recv_message(Config),
+    put_event(Config, nonanonymous),
+    recv_muc_presence(Config, PeerNickJID, available),
+    recv_muc_presence(Config, PeerNickJID, unavailable),
+    [173] = set_config(Config, [{whois, moderators}]),
+    put_event(Config, semianonymous),
+    recv_muc_presence(Config, PeerNickJID, available),
+    recv_muc_presence(Config, PeerNickJID, unavailable),
+    ok = set_affiliation(Config, admin, <<>>),
+    #message{from = Room, type = normal} = Msg = recv_message(Config),
+    #muc_user{items = [#muc_item{affiliation = admin}]} =
+	xmpp:get_subtag(Msg, #muc_user{}),
+    put_event(Config, admin),
+    recv_muc_presence(Config, PeerNickJID, available),
+    recv_muc_presence(Config, PeerNickJID, unavailable),
+    ok = leave(Config),
+    disconnect(Config).
+
+config_whois_history_slave(Config) ->
+    PeerJID = ?config(peer, Config),
+    nonanonymous = get_event(Config),
+    ct:comment("The history of a non-anonymous room has the sender's address"),
+    {[Msg1], _, _} = join(Config),
+    #addresses{list = [#address{type = ofrom, jid = PeerJID}]} =
+	xmpp:get_subtag(Msg1, #addresses{}),
+    ok = leave(Config),
+    semianonymous = get_event(Config),
+    ct:comment("The same message has no address once the room is semi-anonymous"),
+    {[Msg2], _, _} = join(Config),
+    false = xmpp:get_subtag(Msg2, #addresses{}),
+    ok = leave(Config),
+    admin = get_event(Config),
+    ct:comment("A moderator still gets the address"),
+    {[Msg3], _, _} = join(Config, moderator, admin),
+    #addresses{list = [#address{type = ofrom, jid = PeerJID}]} =
+	xmpp:get_subtag(Msg3, #addresses{}),
     ok = leave(Config),
     disconnect(Config).
 

@@ -2172,8 +2172,9 @@ get_room_history(Name, Service) ->
 		    History = p1_queue:to_list((StateData#state.history)#lqueue.queue),
 		    lists:map(
 			fun({_Nick, Packet, _HaveSubject, TimeStamp, _Size}) ->
+			    Packet1 = mod_muc_room:history_packet(Packet, moderator, StateData),
 			    {xmpp_util:encode_timestamp(TimeStamp),
-                             ejabberd_web_admin:pretty_print_xml(xmpp:encode(Packet))}
+                             ejabberd_web_admin:pretty_print_xml(xmpp:encode(Packet1))}
 			end, History);
 		_ ->
 		    throw({error, "Unable to fetch room state."})
