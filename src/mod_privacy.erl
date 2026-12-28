@@ -534,23 +534,58 @@ check_packet(Acc, #{jid := JID} = State, Packet, Dir) ->
 	none ->
 	    check_packet(Acc, JID, Packet, Dir);
 	ListName ->
-	    #jid{luser = LUser, lserver = LServer} = JID,
-	    case get_user_list(LUser, LServer, ListName) of
-		{ok, {_, List}} ->
-		    do_check_packet(JID, List, Packet, Dir);
-		_ ->
-		    ?DEBUG("Non-existing active list '~ts' is set "
-			   "for user '~ts'", [ListName, jid:encode(JID)]),
-		    check_packet(Acc, JID, Packet, Dir)
+	    case is_always_allowed(JID, Packet, Dir) of
+		true ->
+		    allow;
+		false ->
+		    #jid{luser = LUser, lserver = LServer} = JID,
+		    case get_user_list(LUser, LServer, ListName) of
+			{ok, {_, List}} ->
+			    do_check_packet(JID, List, Packet, Dir);
+			_ ->
+			    ?DEBUG("Non-existing active list '~ts' is set "
+				   "for user '~ts'", [ListName, jid:encode(JID)]),
+			    check_packet(Acc, JID, Packet, Dir)
+		    end
 	    end
     end;
 check_packet(_, JID, Packet, Dir) ->
-    #jid{luser = LUser, lserver = LServer} = JID,
-    case get_user_list(LUser, LServer, default) of
-	{ok, {_, List}} ->
-	    do_check_packet(JID, List, Packet, Dir);
+    case is_always_allowed(JID, Packet, Dir) of
+	true ->
+	    allow;
+	false ->
+	    #jid{luser = LUser, lserver = LServer} = JID,
+	    case get_user_list(LUser, LServer, default) of
+		{ok, {_, List}} ->
+		    do_check_packet(JID, List, Packet, Dir);
+		_ ->
+		    allow
+	    end
+    end.
+
+%% What no privacy list can block. It is asked before the list is read: the
+%% read may wait for the database, and the server's own pings must not.
+-spec is_always_allowed(jid(), stanza(), in | out) -> boolean().
+is_always_allowed(#jid{luser = LUser, lserver = LServer}, Packet, Dir) ->
+    case {xmpp:get_from(Packet), xmpp:get_to(Packet)} of
+	{#jid{luser = <<"">>, lserver = LServer},
+	 #jid{lserver = LServer}} when Dir == in ->
+	    %% Allow any packets from local server
+	    true;
+	{#jid{lserver = LServer},
+	 #jid{luser = <<"">>, lserver = LServer}} when Dir == out ->
+	    %% Allow any packets to local server
+	    true;
+	{#jid{luser = LUser, lserver = LServer, lresource = <<"">>},
+	 #jid{luser = LUser, lserver = LServer}} when Dir == in ->
+	    %% Allow incoming packets from user's bare jid to his full jid
+	    true;
+	{#jid{luser = LUser, lserver = LServer},
+	 #jid{luser = LUser, lserver = LServer, lresource = <<"">>}} when Dir == out ->
+	    %% Allow outgoing packets from user's full jid to his bare JID
+	    true;
 	_ ->
-	    allow
+	    false
     end.
 
 %% From is the sender, To is the destination.
@@ -560,46 +595,25 @@ check_packet(_, JID, Packet, Dir) ->
 do_check_packet(_, [], _, _) ->
     allow;
 do_check_packet(#jid{luser = LUser, lserver = LServer}, List, Packet, Dir) ->
-    From = xmpp:get_from(Packet),
-    To = xmpp:get_to(Packet),
-    case {From, To} of
-	{#jid{luser = <<"">>, lserver = LServer},
-	 #jid{lserver = LServer}} when Dir == in ->
-	    %% Allow any packets from local server
-	    allow;
-	{#jid{lserver = LServer},
-	 #jid{luser = <<"">>, lserver = LServer}} when Dir == out ->
-	    %% Allow any packets to local server
-    allow;
-	{#jid{luser = LUser, lserver = LServer, lresource = <<"">>},
-	 #jid{luser = LUser, lserver = LServer}} when Dir == in ->
-	    %% Allow incoming packets from user's bare jid to his full jid
-    allow;
-	{#jid{luser = LUser, lserver = LServer},
-	 #jid{luser = LUser, lserver = LServer, lresource = <<"">>}} when Dir == out ->
-	    %% Allow outgoing packets from user's full jid to his bare JID
-	    allow;
-      _ ->
-	  PType = case Packet of
-		    #message{} -> message;
-		    #iq{} -> iq;
-		    #presence{type = available} -> presence;
-		    #presence{type = unavailable} -> presence;
-		    _ -> other
-		  end,
-	  PType2 = case {PType, Dir} of
-		     {message, in} -> message;
-		     {iq, in} -> iq;
-		     {presence, in} -> presence_in;
-		     {presence, out} -> presence_out;
-		     {_, _} -> other
-		   end,
-	  LJID = case Dir of
-		   in -> jid:tolower(From);
-		   out -> jid:tolower(To)
-		 end,
-	  check_packet_aux(List, PType2, LJID, [LUser, LServer])
-    end.
+    PType = case Packet of
+		#message{} -> message;
+		#iq{} -> iq;
+		#presence{type = available} -> presence;
+		#presence{type = unavailable} -> presence;
+		_ -> other
+	    end,
+    PType2 = case {PType, Dir} of
+		 {message, in} -> message;
+		 {iq, in} -> iq;
+		 {presence, in} -> presence_in;
+		 {presence, out} -> presence_out;
+		 {_, _} -> other
+	     end,
+    LJID = case Dir of
+	       in -> jid:tolower(xmpp:get_from(Packet));
+	       out -> jid:tolower(xmpp:get_to(Packet))
+	   end,
+    check_packet_aux(List, PType2, LJID, [LUser, LServer]).
 
 -spec check_packet_aux([listitem()],
 		       message | iq | presence_in | presence_out | other,
