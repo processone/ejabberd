@@ -169,12 +169,14 @@ is_my_host(Domain) ->
     ejabberd_router:is_my_route(Domain).
 -endif.
 
-handle_stream_start(_StreamStart, #{lserver := LServer, remote_server := Remote} = State) ->
+handle_stream_start(_StreamStart, #{lserver := LServer} = State) ->
     case check_to(jid:make(LServer), State) of
 	false ->
 	    send(State, xmpp:serr_host_unknown());
 	true ->
-	    case is_my_host(Remote) of
+	    %% 'from' may be missing before TLS (RFC 6120, 4.7.1)
+	    Remote = maps:get(remote_server, State, <<>>),
+	    case Remote /= <<>> andalso is_my_host(Remote) of
 	        true ->
 	            % Reject connection from domains that we serve
         	    send(State, xmpp:serr_invalid_from());
