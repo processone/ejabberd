@@ -590,6 +590,8 @@ s2s_tests() ->
        test_connect_bad_ns_stream,
        test_connect,
        test_connect_s2s_starttls_required,
+       test_connect_s2s_missing_from,
+       test_connect_s2s_missing_from_starttls,
        test_starttls,
        test_connect_s2s_unauthenticated_iq,
        test_auth_starttls]},
@@ -708,6 +710,15 @@ test_connect_s2s_starttls_required(Config) ->
     ?recv1(#stream_error{reason = 'policy-violation'}),
     ?recv1({xmlstreamend, <<"stream:stream">>}),
     close_socket(Config1).
+
+%% 'from' may be missing in the stream header before TLS (RFC 6120, 4.7.1)
+test_connect_s2s_missing_from(Config) ->
+    disconnect(connect(set_opt(stream_from, <<"">>, Config))).
+
+test_connect_s2s_missing_from_starttls(Config) ->
+    Config1 = starttls(connect(set_opt(stream_from, <<"">>, Config))),
+    From = ?config(stream_from, Config),
+    disconnect(auth(connect(set_opt(stream_from, From, Config1)))).
 
 test_connect_s2s_unauthenticated_iq(Config) ->
     Config1 = connect(starttls(connect(Config))),
