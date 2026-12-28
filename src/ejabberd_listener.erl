@@ -589,21 +589,27 @@ config_reloaded() ->
 		      ok;
 		  {_, OldModule, OldOpts} ->
 		      _ = stop_listener(EndPoint, OldModule, OldOpts),
-		      case start_listener(EndPoint, Module, Opts) of
-			  {ok, _} ->
-			      ets:insert(?MODULE, {EndPoint, Module, Opts});
-			  _ ->
-			      ok
-		      end;
+		      start_reloaded(EndPoint, Module, Opts, 10);
 		  false ->
-		      case start_listener(EndPoint, Module, Opts) of
-			  {ok, _} ->
-			      ets:insert(?MODULE, {EndPoint, Module, Opts});
-			  _ ->
-			      ok
-		      end
+		      start_reloaded(EndPoint, Module, Opts, 10)
 	      end
       end, New).
+
+%% The socket of a listener that was just stopped is closed a moment after its
+%% process has ended, and the port is in use until then. So it is tried again,
+%% for some five seconds: nobody else would start this listener.
+-spec start_reloaded(endpoint(), module(), opts(), pos_integer()) -> ok.
+start_reloaded(EndPoint, Module, Opts, Wait) ->
+    case start_listener(EndPoint, Module, Opts) of
+	{ok, _} ->
+	    ets:insert(?MODULE, {EndPoint, Module, Opts}),
+	    ok;
+	{error, {eaddrinuse, _}} when Wait < 5000 ->
+	    timer:sleep(Wait),
+	    start_reloaded(EndPoint, Module, Opts, Wait * 2);
+	_ ->
+	    ok
+    end.
 
 -spec return_socket_error(inet:posix(), endpoint(), module()) -> no_return().
 return_socket_error(Reason, EndPoint, Module) ->
