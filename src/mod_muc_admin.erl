@@ -1938,7 +1938,7 @@ parse_affiliation_string(String) ->
 		   end,
     try jid:decode(JidS) of
 	#jid{luser = U, lserver = S, lresource = R} ->
-	    {{U, S, R}, {Type, <<>>}}
+	    {{U, S, R}, #affiliation{affiliation = Type}}
     catch _:{bad_jid, _} ->
 	throw({error, "Malformed JID in affiliation"})
     end.
@@ -2114,50 +2114,34 @@ get_options(Config) ->
 %% Get Room Affiliations
 %%----------------------------
 
-%% @spec(Name::binary(), Service::binary()) ->
-%%    [{Username::string(), Domain::string(), Role::string(), Reason::string()}]
-%% @doc Get the affiliations of  the room Name@Service.
+%% API versions before v3 return the username and domain separately.
 get_room_affiliations(Name, Service) ->
-    case get_room_pid_validate(Name, Service, <<"service">>) of
-	{Pid, _, _} when is_pid(Pid) ->
-		case mod_muc_room:get_room_affiliations(Pid) of
-			{ok, Affiliations} ->
-			    maps:fold(
-			      fun({Uname, Domain, _Res}, AffRecord, Acc) ->
-				      #affiliation{affiliation = Aff, reason = Reason} = AffRecord,
-				      Jid = makeencode(Uname, Domain),
-				      [{Jid, Aff, Reason} | Acc]
-			      end, [], Affiliations);
-			{error, timeout} ->
-			    throw({error, "Database error"});
-			{error, notfound} ->
-			    throw({error, "The room does not exist."})
-		end;
-	{db_failure, _Name, _Host} ->
-	    throw({error, "Database error"});
-	_ ->
-	    throw({error, "The room does not exist."})
-    end.
+    get_room_affiliations(Name, Service,
+                          fun(User, Domain, Aff, Reason) ->
+                                  {User, Domain, Aff, Reason}
+                          end).
 
-%% @spec(Name::binary(), Service::binary()) ->
-%%    [{JID::string(), Role::string(), Reason::string()}]
-%% @doc Get the affiliations of  the room Name@Service.
 get_room_affiliations_v3(Name, Service) ->
+    get_room_affiliations(Name, Service,
+                          fun(User, Domain, Aff, Reason) ->
+                                  {makeencode(User, Domain), Aff, Reason}
+                          end).
+
+get_room_affiliations(Name, Service, Format) ->
     case get_room_pid_validate(Name, Service, <<"service">>) of
 	{Pid, _, _} when is_pid(Pid) ->
-		case mod_muc_room:get_room_affiliations(Pid) of
-			{ok, Affiliations} ->
-			    maps:fold(
-			      fun({Uname, Domain, _Res}, AffRecord, Acc) ->
-				      #affiliation{affiliation = Aff, reason = Reason} = AffRecord,
-				      Jid = makeencode(Uname, Domain),
-				      [{Jid, Aff, Reason} | Acc]
-			      end, [], Affiliations);
-			{error, timeout} ->
-			    throw({error, "Database error"});
-			{error, notfound} ->
-			    throw({error, "The room does not exist."})
-		end;
+	    case mod_muc_room:get_room_affiliations(Pid) of
+		{ok, Affiliations} ->
+		    maps:fold(
+		      fun({User, Domain, _Res}, Data, Acc) ->
+			      {Aff, Reason} = mod_muc_room:affiliation_with_reason(Data),
+			      [Format(User, Domain, Aff, Reason) | Acc]
+		      end, [], Affiliations);
+		{error, timeout} ->
+		    throw({error, "Database error"});
+		{error, notfound} ->
+		    throw({error, "The room does not exist."})
+	    end;
 	{db_failure, _Name, _Host} ->
 	    throw({error, "Database error"});
 	_ ->

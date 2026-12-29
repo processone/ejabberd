@@ -136,8 +136,12 @@ to_json(#serialize_muc_registrations_v1{} = Data) ->
 to_json(#serialize_muc_room_v1{options = Options} = Data) ->
     Options2 = lists:foldl(
                  fun({affiliations, Aff}, Acc) ->
-                         Aff2 = [ #{jid => jid:encode(J), type => Type, msg => Msg} || {J, {Type, Msg}} <- Aff ],
+                         %% Keep the original field name in the v1 JSON format.
+                         Aff2 = [muc_entry_to_json(J, mod_muc_room:affiliation_with_reason(A))
+                                 || {J, A} <- Aff],
                          Acc#{affiliatons => Aff2};
+                    ({roles, Roles}, Acc) ->
+                         Acc#{roles => [muc_entry_to_json(J, R) || {J, R} <- Roles]};
                     ({subject, Subs}, Acc) when Subs /= [] ->
                          Acc#{subjects => [#{lang => Lang, text => Sub} || {text, Lang, Sub} <- Subs]};
                     ({subject_author, {Nick, J}}, Acc) ->
@@ -214,6 +218,10 @@ to_json([], _, Acc) ->
 to_json([V | VRest], [F | FRest], Acc) ->
     to_json(VRest, FRest, Acc#{F => V}).
 
+muc_entry_to_json(JID, {Type, Reason}) ->
+    #{jid => jid:encode(JID), type => Type, msg => Reason};
+muc_entry_to_json(JID, Role) when is_atom(Role) ->
+    muc_entry_to_json(JID, {Role, <<>>}).
 
 export_status(Host0) ->
     Host = jid:nameprep(Host0),

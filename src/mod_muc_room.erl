@@ -25,7 +25,7 @@
 
 -module(mod_muc_room).
 
--export([get_room_affiliations/1]).
+-export([get_room_affiliations/1, affiliation_with_reason/1]).
 
 -export([get_room_affiliation/2]).
 
@@ -1829,11 +1829,7 @@ get_affiliation(#jid{} = JID, StateData) ->
 	owner ->
 	    owner;
 	none ->
-	    Aff = case do_get_affiliation(JID, StateData) of
-                      #affiliation{affiliation = Affiliation} -> Affiliation;
-		      {Affiliation, _Reason} -> Affiliation;
-		      Affiliation -> Affiliation
-		  end,
+	    {Aff, _} = affiliation_with_reason(do_get_affiliation(JID, StateData)),
 	    case {Aff, (StateData#state.config)#config.members_only} of
 		% Subscribers should be have members affiliation in this case
 		{none, true} ->
@@ -3484,18 +3480,22 @@ items_with_role(SRole, StateData) ->
 	      end,
 	      search_role(SRole, StateData)).
 
+%% Rooms can contain a mix of records and earlier affiliation formats.
+-spec affiliation_with_reason(affiliation_data()) -> {affiliation(), binary()}.
+affiliation_with_reason(#affiliation{affiliation = Aff, reason = Reason}) ->
+    {Aff, Reason};
+affiliation_with_reason({Aff, Reason}) ->
+    {Aff, Reason};
+affiliation_with_reason(Aff) when is_atom(Aff) ->
+    {Aff, <<>>}.
+
 -spec items_with_affiliation(affiliation(), state()) -> [muc_item()].
 items_with_affiliation(SAffiliation, StateData) ->
     lists:map(
-      fun({JID, #affiliation{affiliation = Affiliation,
-                             reason = Reason}}) ->
+      fun({JID, Data}) ->
+	      {Affiliation, Reason} = affiliation_with_reason(Data),
 	      #muc_item{affiliation = Affiliation, jid = jid:make(JID),
-			reason = Reason};
-	 ({JID, {Affiliation, Reason}}) ->
-	      #muc_item{affiliation = Affiliation, jid = jid:make(JID),
-			reason = Reason};
-	 ({JID, Affiliation}) when is_atom(Affiliation) ->
-	      #muc_item{affiliation = Affiliation, jid = jid:make(JID)}
+			reason = Reason}
       end,
       search_affiliation(SAffiliation, StateData)).
 
@@ -3535,12 +3535,9 @@ search_affiliation(Affiliation, StateData) ->
 				  [{ljid(), affiliation_data()}].
 search_affiliation_fallback(Affiliation, StateData) ->
     lists:filter(
-      fun({_, A}) ->
-	      case A of
-                  #affiliation{affiliation = A1} -> Affiliation == A1;
-		  {A1, _Reason} -> Affiliation == A1;
-		  _ -> Affiliation == A
-	      end
+      fun({_, Data}) ->
+              {Aff, _} = affiliation_with_reason(Data),
+              Affiliation == Aff
       end, maps:to_list(StateData#state.affiliations)).
 
 -spec process_admin_items_set(jid(), [muc_item()], binary(),
