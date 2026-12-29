@@ -31,6 +31,8 @@
 		disconnect/1, put_event/2, get_event/1, peer_muc_jid/1,
 		my_muc_jid/1, get_features/2, set_opt/3]).
 -include("suite.hrl").
+-type stanza() :: iq() | message() | presence().
+-include("mod_muc_room.hrl").
 
 %%%===================================================================
 %%% API
@@ -54,6 +56,7 @@ single_cases() ->
       single_test(cancel_configure_non_existent),
       single_test(service_subscriptions),
       single_test(set_room_affiliation),
+      single_test(get_room_affiliations),
       single_test(domain_owner_affiliation),
       single_test(hats_without_xdata),
       single_test(hats_destroy)]}.
@@ -273,6 +276,52 @@ set_room_affiliation(Config) ->
 
     ok = leave(Config, RoomJID),
     disconnect(Config).
+
+get_room_affiliations(Config) ->
+    #jid{server = Service} = muc_jid(Config),
+    check_room_affiliations(Service),
+    disconnect(Config).
+
+check_room_affiliations(Service) ->
+    Room = <<"get_room_affiliations">>,
+    Opts = [{<<"persistent">>, <<"true">>},
+            {<<"affiliations">>, <<"owner=alice@example.org;member:bob@example.org">>}],
+    ok = mod_muc_admin:create_room_with_opts(Room, Service, Opts),
+    try
+        {ok, Pid} = mod_muc:find_online_room(Room, Service),
+        {ok, #{{<<"alice">>, <<"example.org">>, <<>>} := #affiliation{affiliation = owner},
+               {<<"bob">>, <<"example.org">>, <<>>} := #affiliation{affiliation = member}}} =
+            mod_muc_room:get_room_affiliations(Pid),
+        [{<<"alice@example.org">>, owner, <<>>},
+         {<<"bob@example.org">>, member, <<>>}] =
+            lists:sort(mod_muc_admin:get_room_affiliations_v3(Room, Service)),
+        ok = mod_muc_admin:set_room_affiliation(Room, Service, <<"bob@example.org">>, <<"admin">>),
+        [{<<"alice">>, <<"example.org">>, owner, <<>>},
+         {<<"bob">>, <<"example.org">>, admin, <<>>}] =
+            lists:sort(mod_muc_admin:get_room_affiliations(Room, Service))
+    after
+        mod_muc_admin:destroy_room(Room, Service)
+    end,
+    %% Existing rooms can contain bare affiliations and {Affiliation, Reason} pairs.
+    Legacy = <<"get_room_affiliations_legacy">>,
+    Affs = [{{<<"alice">>, <<"example.org">>, <<>>}, owner},
+            {{<<"bob">>, <<"example.org">>, <<>>}, {outcast, <<"spam">>}}],
+    ok = mod_muc:create_room(Service, Legacy, [{persistent, true}, {affiliations, Affs}]),
+    try
+        %% Add a record through the normal admin path without replacing old entries.
+        ok = mod_muc_admin:set_room_affiliation(Legacy, Service, <<"carol@example.org">>, <<"member">>),
+        [{<<"alice@example.org">>, owner, <<>>},
+         {<<"bob@example.org">>, outcast, <<"spam">>},
+         {<<"carol@example.org">>, member, <<>>}] =
+            lists:sort(mod_muc_admin:get_room_affiliations_v3(Legacy, Service)),
+        [{<<"alice">>, <<"example.org">>, owner, <<>>},
+         {<<"bob">>, <<"example.org">>, outcast, <<"spam">>},
+         {<<"carol">>, <<"example.org">>, member, <<>>}] =
+            lists:sort(mod_muc_admin:get_room_affiliations(Legacy, Service)),
+        ok
+    after
+        mod_muc_admin:destroy_room(Legacy, Service)
+    end.
 
 domain_owner_affiliation(Config) ->
     Room = muc_room_jid(Config),
