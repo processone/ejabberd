@@ -31,6 +31,7 @@
 		disconnect/1, put_event/2, get_event/1, peer_muc_jid/1,
 		my_muc_jid/1, get_features/2, set_opt/3]).
 -include("suite.hrl").
+-include("ejabberd_sm.hrl").
 
 %%%===================================================================
 %%% API
@@ -55,6 +56,7 @@ single_cases() ->
       single_test(service_subscriptions),
       single_test(set_room_affiliation),
       single_test(domain_owner_affiliation),
+      single_test(session_lost),
       single_test(hats_without_xdata),
       single_test(hats_destroy)]}.
 
@@ -308,6 +310,45 @@ domain_owner_affiliation(Config) ->
     [_, _] = get_affiliation(Config, owner),
     ok = leave(Config),
     disconnect(Config).
+
+session_lost(Config) ->
+    #jid{lserver = Server} = my_jid(Config),
+    case {ejabberd_option:sm_db_type(Server), gen_mod:ram_db_mod(Server, mod_muc)} of
+	{mnesia, mod_muc_mnesia} ->
+	    ok = join_new(Config),
+	    To = my_muc_jid(Config),
+	    ok = check_session_loss(my_jid(Config), To),
+	    #muc_user{} = recv_muc_presence(Config, To, available),
+	    ok = leave(Config);
+	_ ->
+	    ok
+    end,
+    disconnect(Config).
+
+check_session_loss(Me, #jid{luser = Room, lserver = Host} = To) ->
+    {ok, Pid} = mod_muc:find_online_room(Room, Host),
+    %% Join a second resource under the same nick. Drop its session
+    %% without sending unavailable, just as on loss of the c2s node.
+    Other = jid:replace_resource(Me, <<"lost-resource">>),
+    {U, S, _} = Lost = jid:tolower(Other),
+    Sink = spawn_link(fun() -> receive stop -> ok end end),
+    Session = #session{sid = {misc:unique_timestamp(), Sink},
+		       usr = Lost, us = {U, S}, priority = 0},
+    try
+	ok = ejabberd_sm_mnesia:set_session(Session),
+	mod_muc_room:route(Pid, #presence{from = Other, to = To, sub_els = [#muc{}]}),
+	{ok, #{occupants_number := 2}} = mod_muc_room:get_info(Pid)
+    after
+	ejabberd_sm_mnesia:delete_session(Session),
+	Sink ! stop
+    end,
+    %% Two survivors may report the same loss. A late report for a
+    %% resource that is already connected must leave it in the room.
+    ejabberd_hooks:run(sm_sessions_lost, [[Lost, Lost, jid:tolower(Me)]]),
+    {ok, State} = mod_muc_room:get_state(Pid),
+    none = mod_muc_room:get_role(Other, State),
+    true = mod_muc_room:get_role(Me, State) =/= none,
+    ok.
 
 hats_without_xdata(Config) ->
     RoomJID = muc_room_jid(Config),

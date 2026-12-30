@@ -43,6 +43,7 @@
 -export([start_link/2, init/1, handle_cast/2, handle_call/3, handle_info/2,
 	 terminate/2, code_change/3]).
 -export([need_transform/1, transform/1]).
+-export([sm_sessions_lost/1]).
 -export([serialize/3, deserialize_start/1, deserialize/2]).
 
 -include("mod_muc.hrl").
@@ -378,6 +379,7 @@ init([_Host, Opts]) ->
 	      fun(MyHost) ->
 		      clean_table_from_bad_node(node(), MyHost)
 	      end, MyHosts),
+	    ejabberd_hooks:add(sm_sessions_lost, ?MODULE, sm_sessions_lost, 50),
 	    mnesia:subscribe(system);
 	_ ->
 	    ok
@@ -402,7 +404,7 @@ handle_info(Info, State) ->
     {noreply, State}.
 
 terminate(_Reason, _State) ->
-    ok.
+    ejabberd_hooks:delete(sm_sessions_lost, ?MODULE, sm_sessions_lost, 50).
 
 code_change(_OldVsn, State, _Extra) ->
     {ok, State}.
@@ -410,6 +412,23 @@ code_change(_OldVsn, State, _Extra) ->
 %%%===================================================================
 %%% Internal functions
 %%%===================================================================
+%% muc_online_users is a local bag keyed by bare JID. Only notify rooms
+%% with the lost resource, and never start a room to deliver a leave.
+sm_sessions_lost(JIDs) ->
+    lists:foreach(
+      fun({U, S, R} = JID) ->
+              lists:foreach(
+                fun(#muc_online_users{resource = Res, room = Room, host = Host})
+                      when Res == R ->
+                        case find_online_room(Room, Host) of
+                            {ok, Pid} when node(Pid) == node() ->
+                                Pid ! {muc_session_lost, JID};
+                            _ -> ok
+                        end;
+                   (_) -> ok
+                end, ets:lookup(muc_online_users, {U, S}))
+      end, JIDs).
+
 clean_table_from_bad_node(Node) ->
     F = fun() ->
 		Es = mnesia:select(

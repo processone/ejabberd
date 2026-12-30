@@ -122,6 +122,12 @@ handle_info({mnesia_system_event, {mnesia_down, Node}}, State) ->
       fun(S) ->
               mnesia:dirty_delete_object(S)
       end, Sessions),
+    %% Deletes are replicated. Another survivor may already see an empty
+    %% selection, so share the affected full JIDs, not session records.
+    notify_lost_sessions(Sessions, ejabberd_cluster:get_nodes(), [], 0),
+    {noreply, State};
+handle_info({sm_sessions_lost, JIDs}, State) ->
+    ejabberd_hooks:run(sm_sessions_lost, [JIDs]),
     {noreply, State};
 handle_info({mnesia_system_event, {mnesia_up, Node}}, State) ->
     ?INFO_MSG("Node ~p joined our Mnesia SM tables", [Node]),
@@ -139,6 +145,18 @@ code_change(_OldVsn, State, _Extra) ->
 %%%===================================================================
 %%% Internal functions
 %%%===================================================================
+%% Bound the size of each distribution message during a large outage.
+notify_lost_sessions([], _, [], _) ->
+    ok;
+notify_lost_sessions(Rest, Nodes, JIDs, N) when N == 256; Rest == [] ->
+    lists:foreach(
+      fun(Node) ->
+              ejabberd_cluster:send({?MODULE, Node}, {sm_sessions_lost, JIDs})
+      end, Nodes),
+    notify_lost_sessions(Rest, Nodes, [], 0);
+notify_lost_sessions([#session{usr = JID} | Rest], Nodes, JIDs, N) ->
+    notify_lost_sessions(Rest, Nodes, [JID | JIDs], N + 1).
+
 update_tables() ->
     case catch mnesia:table_info(session, attributes) of
       [ur, user, node] -> mnesia:delete_table(session);
