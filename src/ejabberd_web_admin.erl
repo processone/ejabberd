@@ -41,6 +41,10 @@
 -export([webadmin_host_last_activity/3,
          webadmin_node_db_table_page/3]).
 
+-ifdef(TEST).
+-export([list_users_element/4]).
+-endif.
+
 -deprecated({make_menu_system, 4}).
 
 -include_lib("xmpp/include/xmpp.hrl").
@@ -3130,28 +3134,6 @@ clean_token_duplicates_query(Query) ->
     Value = proplists:get_value(<<"csrf_token">>, Query),
     Cleaned = proplists:delete(<<"csrf_token">>, Query),
     [{<<"csrf_token">>, Value} | Cleaned].
-
-%%%==================================
-%%%% EUnit
-
--ifdef(TEST).
--include_lib("eunit/include/eunit.hrl").
-
-%% Regression test for processone/ejabberd#4597.
-%% When the get_last command is unavailable, make_command_raw_value/3
-%% returns {xmlcdata, <<>>}. Wrapping that fallback node with ?C/1
-%% produced {xmlcdata, xmlcdata}, which makes fxml:element_to_binary/1
-%% crash and leaves the WebAdmin users page empty.
-list_users_last_fallback_test() ->
-    R = #request{us = {<<"admin">>, <<"localhost">>}},
-    Args = [{<<"user">>, <<"user">>}, {<<"host">>, <<"localhost">>}],
-    %% get_last is not registered outside a running node, so the command
-    %% helper returns its {xmlcdata, _} fallback.
-    ?assertEqual({xmlcdata, <<>>}, make_command_raw_value(get_last, R, Args)),
-    Expected = [{xmlcdata, <<>>}, {xmlcdata, <<>>}],
-    ?assertEqual(Expected,
-                 list_users_element(true, row, last, {R, <<"user">>, <<"localhost">>})).
--endif.
 
 %%%==================================
 %%% vim: set foldmethod=marker foldmarker=%%%%,%%%=:
