@@ -246,3 +246,27 @@ make_query(Config, URL, BodyQ) ->
 				<<BodyQ/binary, "&", Q/binary>>}, [],
 			 [{body_format, binary}], csrf),
 	   Body).
+
+%%%===================================================================
+%%% EUnit
+%%%===================================================================
+
+-include_lib("eunit/include/eunit.hrl").
+-include("ejabberd_http.hrl").
+
+%% Regression test for processone/ejabberd#4597.
+%% When the get_last command is unavailable, make_command_raw_value/3
+%% returns {xmlcdata, <<>>}. Wrapping that fallback node with ?C/1
+%% produced {xmlcdata, xmlcdata}, which makes fxml:element_to_binary/1
+%% crash and leaves the WebAdmin users page empty.
+list_users_last_fallback_test() ->
+    R = #request{us = {<<"admin">>, <<"localhost">>}},
+    Args = [{<<"user">>, <<"user">>}, {<<"host">>, <<"localhost">>}],
+    %% get_last is not registered outside a running node, so the command
+    %% helper returns its {xmlcdata, _} fallback.
+    ?assertEqual({xmlcdata, <<>>}, ejabberd_web_admin:make_command_raw_value(get_last, R, Args)),
+    Expected = [{xmlcdata, <<>>}, {xmlcdata, <<>>}],
+    ?assertEqual(Expected,
+                 ejabberd_web_admin:list_users_element(true, row, last, {R, <<"user">>, <<"localhost">>})).
+
+%%%==================================

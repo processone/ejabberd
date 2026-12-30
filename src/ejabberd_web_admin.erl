@@ -41,6 +41,10 @@
 -export([webadmin_host_last_activity/3,
          webadmin_node_db_table_page/3]).
 
+-ifdef(TEST).
+-export([list_users_element/4]).
+-endif.
+
 -deprecated({make_menu_system, 4}).
 
 -include_lib("xmpp/include/xmpp.hrl").
@@ -837,12 +841,15 @@ list_users_element(_, row, roster, {R, Username, Host, Level}) ->
                   {result_links,
                    [{value, arg_host, Level, <<"user/", Username/binary, "/roster/">>}]}]);
 list_users_element(_, row, last, {R, Username, Host}) ->
-    [?C(element(1,
-                make_command_raw_value(get_last, R, [{<<"user">>, Username}, {<<"host">>, Host}]))),
-     ?C(element(2,
-                make_command_raw_value(get_last,
-                                       R,
-                                       [{<<"user">>, Username}, {<<"host">>, Host}])))];
+    case make_command_raw_value(get_last, R,
+                                [{<<"user">>, Username}, {<<"host">>, Host}]) of
+        {xmlcdata, _} = Fallback ->
+            %% get_last is unavailable: make_command_raw_value/3 already
+            %% returns an XML node, which must not be wrapped in ?C/1.
+            [Fallback, Fallback];
+        RawValue ->
+            [?C(element(1, RawValue)), ?C(element(2, RawValue))]
+    end;
 list_users_element(_, presentation, offline, R) ->
     make_command(get_offline_count, R, [], [{only, presentation}]);
 list_users_element(_, presentation, mam, R) ->
